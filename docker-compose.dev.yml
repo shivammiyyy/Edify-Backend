@@ -5,8 +5,8 @@
 #
 # Usage:
 #   docker compose -f docker-compose.dev.yml up -d
-#   mvn spring-boot:run                     (backend, port 8080)
-#   cd Frontend && npm run dev              (frontend, port 5173)
+#   mvn spring-boot:run                     (backend, port 8081)
+#   cd Frontend && npm run dev              (frontend, port 8080)
 #
 # For a fully containerized build (mirrors production), use docker-compose.prod.yml instead:
 #   docker compose -f docker-compose.prod.yml up --build -d

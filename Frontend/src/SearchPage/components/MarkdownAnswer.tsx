@@ -33,7 +33,7 @@ const MarkdownAnswer = ({ content }: MarkdownAnswerProps) => {
       flushParagraph()
       flushList()
       if (inCode) {
-        blocks.push(<pre key={`code-${blocks.length}`} className="my-3 overflow-x-auto rounded-xl bg-slate-950 p-4 text-xs leading-6 text-slate-100">
+        blocks.push(<pre key={`code-${blocks.length}`} className="my-3 overflow-x-auto rounded-xl bg-[#011820] p-4 text-xs leading-6 text-[#dffcf3] ring-1 ring-white/10">
           <code data-language={codeLanguage || undefined}>{code.join("\n")}</code>
         </pre>)
         code = []
@@ -72,7 +72,7 @@ const MarkdownAnswer = ({ content }: MarkdownAnswerProps) => {
     if (quote) {
       flushParagraph()
       flushList()
-      blocks.push(<blockquote key={`q-${index}`} className="my-3 border-l-2 border-indigo-300 pl-4 text-slate-600 dark:text-slate-300">
+      blocks.push(<blockquote key={`q-${index}`} className="my-3 border-l-2 border-teal-300 pl-4 text-slate-600">
         {inline(quote[1])}
       </blockquote>)
       return
@@ -93,7 +93,7 @@ const MarkdownAnswer = ({ content }: MarkdownAnswerProps) => {
   })
 
   if (inCode) {
-    blocks.push(<pre key={`code-${blocks.length}`} className="my-3 overflow-x-auto rounded-xl bg-slate-950 p-4 text-xs leading-6 text-slate-100">
+    blocks.push(<pre key={`code-${blocks.length}`} className="my-3 overflow-x-auto rounded-xl bg-[#011820] p-4 text-xs leading-6 text-[#dffcf3] ring-1 ring-white/10">
       <code data-language={codeLanguage || undefined}>{code.join("\n")}</code>
     </pre>)
   }
@@ -109,7 +109,7 @@ function inline(text: string): ReactNode[] {
   const parts = text.split(inlinePattern)
   return parts.map((part, index) => {
     if (part.startsWith("`") && part.endsWith("`")) {
-      return <code key={index} className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.9em] text-indigo-700 dark:bg-slate-800 dark:text-indigo-300">{part.slice(1, -1)}</code>
+      return <code key={index} className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.9em] text-teal-700">{part.slice(1, -1)}</code>
     }
     if ((part.startsWith("**") && part.endsWith("**")) || (part.startsWith("__") && part.endsWith("__"))) {
       return <strong key={index} className="font-semibold">{part.slice(2, -2)}</strong>
@@ -120,7 +120,7 @@ function inline(text: string): ReactNode[] {
     const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/)
     if (link) {
       const safeHref = safeUrl(link[2])
-      if (safeHref) return <a key={index} href={safeHref} target="_blank" rel="noreferrer" className="font-medium text-indigo-600 underline underline-offset-2 dark:text-indigo-400">{link[1]}</a>
+      if (safeHref) return <a key={index} href={safeHref} target="_blank" rel="noreferrer" className="font-medium text-teal-600 underline underline-offset-2">{link[1]}</a>
       return <span key={index}>{link[1]}</span>
     }
     return <Fragment key={index}>{part}</Fragment>

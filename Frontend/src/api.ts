@@ -125,8 +125,7 @@ export class ApiError extends Error {
   }
 }
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL
-  ?? (import.meta.env.DEV ? 'http://localhost:8080' : '')
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${apiBaseUrl}${path}`, {

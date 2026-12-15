@@ -273,7 +273,7 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
 
   return (
     <section className="min-h-0 flex-1 overflow-y-auto">
-      <header className="border-b border-slate-100 px-6 py-6 md:px-10">
+      <header className="border-b border-slate-200/60 bg-slate-50/60 px-6 py-6 backdrop-blur md:px-10">
         <h1 className="text-2xl font-semibold tracking-tight">Documents</h1>
         <p className="mt-1 text-sm text-slate-500">Browse your workspace like a drive: folders, uploads, and search sources.</p>
         <nav className="mt-4 flex flex-wrap items-center gap-1 text-sm">
@@ -315,14 +315,14 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {folders.map((folder) => (
-                <div key={folder.id} className="group relative flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 hover:border-indigo-300 hover:bg-indigo-50/40">
+                <div key={folder.id} className="group relative flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 hover:border-teal-300 hover:bg-teal-50/40">
                   <button type="button" onClick={() => openFolder(folder.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                    <FolderIcon size={20} className="shrink-0 text-indigo-500" />
+                    <FolderIcon size={20} className="shrink-0 text-teal-500" />
                     <span className="truncate text-sm font-medium">{folder.name}</span>
                   </button>
                   {canWrite(user.role) && (
                     <button type="button" onClick={() => void removeFolder(folder.id, folder.name)} title="Delete empty folder"
-                      className="rounded-lg p-1.5 text-slate-400 opacity-0 hover:bg-rose-50 hover:text-rose-700 group-hover:opacity-100">
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100">
                       <Trash2 size={14} />
                     </button>
                   )}
@@ -345,10 +345,10 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
               if (file) void uploadBinary(file)
             }}
             className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${
-              dragOver ? "border-indigo-500 bg-indigo-50" : "border-slate-300 bg-white"
+              dragOver ? "border-teal-500 bg-teal-50/40" : "border-slate-300 bg-slate-100/30"
             }`}
           >
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-600">
               {uploading ? <LoaderCircle className="animate-spin" size={20} /> : <Upload size={20} />}
             </div>
             <h2 className="mt-3 text-sm font-semibold text-slate-800">{uploading ? "Uploading document…" : "Add a knowledge source"}</h2>
@@ -356,7 +356,7 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
             <input ref={binaryInput} type="file" accept=".pdf,.txt,.md,.markdown,.docx,application/pdf,text/plain" className="sr-only"
               onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadBinary(file) }} />
             <button type="button" disabled={uploading} onClick={() => binaryInput.current?.click()}
-              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50">
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-teal-500 px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-teal-600 disabled:opacity-50">
               <FilePlus2 size={16} /> Choose document
             </button>
             {trackedJobs.length > 0 && (
@@ -364,10 +364,10 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
                 {trackedJobs.slice(0, 3).map((job) => {
                   const stageIndex = ingestionStages.indexOf(job.status)
                   return (
-                    <div key={job.jobId} className="rounded-xl border border-slate-200 bg-white p-3">
+                    <div key={job.jobId} className="rounded-xl border border-slate-200/70 bg-slate-100/40 p-3">
                       <div className="flex items-center justify-between gap-3">
                         <span className="truncate text-xs font-semibold text-slate-700">{job.filename}</span>
-                        <span className={`text-xs font-medium ${job.status === "FAILED" ? "text-rose-600" : job.status === "READY" ? "text-emerald-600" : "text-indigo-600"}`}>
+                        <span className={`text-xs font-medium ${job.status === "FAILED" ? "text-rose-600" : job.status === "READY" ? "text-emerald-600" : "text-teal-600"}`}>
                           {job.status}
                         </span>
                       </div>
@@ -376,7 +376,7 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
                           const complete = job.status === "READY" || index < stageIndex
                           const current = job.status !== "FAILED" && index === stageIndex && job.status !== "READY"
                           return <span key={stage} className={`flex items-center gap-1 text-[10px] ${
-                            complete ? "text-emerald-700" : current ? "font-semibold text-indigo-700" : "text-slate-400"
+                            complete ? "text-emerald-700" : current ? "font-semibold text-teal-700" : "text-slate-400"
                           }`}>
                             {complete ? <Check size={12} /> : current ? <LoaderCircle size={12} className="animate-spin" /> : <Circle size={11} />}
                             {stage}
@@ -393,9 +393,9 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
         )}
 
         {canWrite(user.role) && (
-          <form onSubmit={upload} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+          <form onSubmit={upload} className="ui-glass rounded-2xl p-5 md:p-6">
             <div className="mb-5 flex items-center gap-3">
-              <div className="rounded-xl bg-indigo-50 p-2.5 text-indigo-600"><FilePlus2 size={20} /></div>
+              <div className="rounded-xl bg-teal-50 p-2.5 text-teal-600"><FilePlus2 size={20} /></div>
               <div>
                 <h2 className="font-semibold">Paste text directly</h2>
                 <p className="text-sm text-slate-500">
@@ -408,12 +408,12 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
                 Document name
                 <input value={filename} onChange={(event) => setFilename(event.target.value)} required maxLength={500}
                   placeholder="e.g. Engineering handbook.txt"
-                  className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50" />
+                  className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-teal-400 focus:ring-4 focus:ring-teal-50" />
               </label>
               <label className="block text-sm font-medium text-slate-700">
                 Minimum access role
                 <select value={minRole} onChange={(event) => setMinRole(event.target.value as Role)}
-                  className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-indigo-400">
+                  className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-teal-400">
                   {minimumRoles.map((role) => <option key={role} value={role}>{role} and above</option>)}
                 </select>
               </label>
@@ -422,7 +422,7 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
               Content
               <textarea value={content} onChange={(event) => setContent(event.target.value)} required rows={6}
                 placeholder="Paste the document text here, or select a plain-text file below."
-                className="mt-2 w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 font-normal leading-6 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50" />
+                className="mt-2 w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 font-normal leading-6 outline-none focus:border-teal-400 focus:ring-4 focus:ring-teal-50" />
             </label>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
@@ -431,7 +431,7 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
                 <input ref={fileInput} type="file" accept=".txt,.md,.csv,.json,.xml,.html,text/plain" onChange={readFile} className="sr-only" />
               </label>
               <button disabled={uploading || !filename.trim() || !content.trim()}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300">
+                className="inline-flex items-center gap-2 rounded-xl bg-pink-500 px-5 py-2.5 text-sm font-medium text-on-accent hover:bg-pink-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
                 {uploading ? <LoaderCircle size={16} className="animate-spin" /> : <FilePlus2 size={16} />}
                 {uploading ? "Ingesting…" : "Ingest document"}
               </button>
@@ -440,16 +440,16 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
         )}
 
         <section>
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-semibold">Documents in this folder</h2>
               <p className="mt-1 text-sm text-slate-500">{visibleDocuments.length} document{visibleDocuments.length === 1 ? "" : "s"} visible to your role</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <label className="relative">
                 <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Filter documents"
-                  className="w-40 rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-400 sm:w-56" />
+                  className="w-40 rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-teal-400 sm:w-56" />
               </label>
               <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter by status"
                 className="max-w-28 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs sm:max-w-none sm:text-sm">
@@ -457,7 +457,7 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
                 {["READY", "PROCESSING", "FAILED"].map((status) => <option key={status} value={status}>{status}</option>)}
               </select>
               <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} aria-label="Sort documents"
-                className="hidden rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm sm:block">
+                className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs sm:text-sm">
                 <option value="NEWEST">Newest</option>
                 <option value="OLDEST">Oldest</option>
                 <option value="NAME">Name</option>
@@ -475,7 +475,7 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
               <p className="mt-1 text-sm text-slate-500">{documents.length ? "Change the search or status filter." : "Ingest a document to make it searchable."}</p>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-200">
+            <div className="ui-glass overflow-hidden rounded-2xl">
               {visibleDocuments.map((document, index) => (
                 <article key={document.id} className={`flex flex-wrap items-center gap-4 px-4 py-4 md:px-5 ${index ? "border-t border-slate-100" : ""}`}>
                   <div className="rounded-xl bg-slate-100 p-3 text-slate-600"><FileText size={19} /></div>
@@ -533,8 +533,8 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
       </div>
 
       {creatingFolder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <form onSubmit={createFolder} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl md:p-6">
+        <div onKeyDown={(event) => { if (event.key === "Escape") setCreatingFolder(false) }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <form onSubmit={createFolder} role="dialog" aria-modal="true" aria-label="New folder" className="w-full max-w-md rounded-2xl border border-slate-200/70 bg-slate-100 p-5 shadow-xl md:p-6">
             <div className="mb-4 flex items-start justify-between gap-4">
               <div><h2 className="font-semibold">New folder</h2><p className="mt-1 text-sm text-slate-500">Created inside {currentFolderId ? (breadcrumbs[breadcrumbs.length - 1]?.name ?? "this folder") : "My Drive"}.</p></div>
               <button type="button" onClick={() => setCreatingFolder(false)} aria-label="Close" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
@@ -543,18 +543,18 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
               Folder name
               <input autoFocus value={newFolderName} onChange={(event) => setNewFolderName(event.target.value)} required maxLength={255}
                 placeholder="e.g. Onboarding"
-                className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50" />
+                className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-teal-400 focus:ring-4 focus:ring-teal-50" />
             </label>
             <label className="mt-4 block text-sm font-medium text-slate-700">
               Minimum access role
               <select value={newFolderRole} onChange={(event) => setNewFolderRole(event.target.value as Role)}
-                className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-indigo-400">
+                className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-teal-400">
                 {minimumRoles.map((role) => <option key={role} value={role}>{role} and above</option>)}
               </select>
             </label>
             <div className="mt-5 flex justify-end gap-3">
               <button type="button" onClick={() => setCreatingFolder(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50">Cancel</button>
-              <button disabled={!newFolderName.trim()} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:bg-slate-300">
+              <button disabled={!newFolderName.trim()} className="inline-flex items-center gap-2 rounded-xl bg-pink-500 px-4 py-2 text-sm font-medium text-on-accent hover:bg-pink-600 disabled:bg-slate-200 disabled:text-slate-400">
                 <FolderPlus size={15} />Create folder
               </button>
             </div>
@@ -563,18 +563,18 @@ const DocumentPage = ({ user }: DocumentPageProps) => {
       )}
 
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <form onSubmit={saveEdit} className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-xl md:p-6">
+        <div onKeyDown={(event) => { if (event.key === "Escape") setEditing(null) }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <form onSubmit={saveEdit} role="dialog" aria-modal="true" aria-label="Replace document content" className="w-full max-w-2xl rounded-2xl border border-slate-200/70 bg-slate-100 p-5 shadow-xl md:p-6">
             <div className="mb-4 flex items-start justify-between gap-4">
               <div><h2 className="font-semibold">Replace document content</h2><p className="mt-1 text-sm text-slate-500">{editing.filename}</p></div>
               <button type="button" onClick={() => setEditing(null)} aria-label="Close" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
             </div>
             <textarea autoFocus required rows={10} value={editContent} onChange={(event) => setEditContent(event.target.value)}
               placeholder="Paste the complete replacement text here."
-              className="w-full resize-y rounded-xl border border-slate-300 p-3 text-sm leading-6 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50" />
+              className="w-full resize-y rounded-xl border border-slate-300 p-3 text-sm leading-6 outline-none focus:border-teal-400 focus:ring-4 focus:ring-teal-50" />
             <div className="mt-4 flex justify-end gap-3">
               <button type="button" onClick={() => setEditing(null)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50">Cancel</button>
-              <button disabled={saving || !editContent.trim()} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:bg-slate-300">
+              <button disabled={saving || !editContent.trim()} className="inline-flex items-center gap-2 rounded-xl bg-pink-500 px-4 py-2 text-sm font-medium text-on-accent hover:bg-pink-600 disabled:bg-slate-200 disabled:text-slate-400">
                 {saving && <LoaderCircle size={15} className="animate-spin" />}Replace and re-index
               </button>
             </div>

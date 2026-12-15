@@ -60,24 +60,24 @@ const SideBar = ({
   return (
     <>
       {mobileOpen && <button type="button" aria-label="Close navigation" onClick={onCloseMobile}
-        className="fixed inset-0 z-40 bg-slate-950/40 md:hidden" />}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex h-dvh shrink-0 flex-col border-r border-slate-200 bg-slate-50 text-slate-900 transition-all md:static md:z-auto md:h-full md:translate-x-0 ${
+        className="fixed inset-0 z-40 bg-black/60 md:hidden" />}
+      <aside className={`fixed inset-y-0 left-0 z-50 flex h-dvh shrink-0 flex-col border-r border-slate-200/60 bg-slate-100/95 text-slate-800 shadow-2xl shadow-black/30 backdrop-blur transition-all md:static md:z-auto md:h-full md:translate-x-0 ${
         mobileOpen ? "translate-x-0" : "-translate-x-full"
       } ${collapsed ? "w-64 md:w-[4.5rem]" : "w-64"} ${mobileOpen ? "md:translate-x-0" : ""}`}>
-      <div className={`flex items-center border-b border-slate-200 py-5 ${compact ? "justify-center px-2" : "gap-3 px-5"}`}>
+      <div className={`flex items-center border-b border-slate-200/60 py-5 ${compact ? "justify-center px-2" : "gap-3 px-5"}`}>
         <img src={logo} alt="Edify" className="h-9 w-9 shrink-0 object-contain" />
         {!compact && <div className="min-w-0 flex-1">
           <p className="font-semibold tracking-wide">EDIFY</p>
           <p className="text-xs text-slate-500">Knowledge workspace</p>
         </div>}
         <button type="button" onClick={onCloseMobile} aria-label="Close navigation"
-          className="rounded-lg p-2 text-slate-500 hover:bg-slate-200 md:hidden">
+          className="rounded-lg p-2 text-slate-500 hover:bg-slate-200/70 md:hidden">
           <X size={17} />
         </button>
         {!compact && <button type="button" onClick={onToggleCollapsed} aria-label="Collapse sidebar"
-          className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><PanelLeftClose size={16} /></button>}
+          className="rounded-lg p-2 text-slate-500 hover:bg-slate-200/70"><PanelLeftClose size={16} /></button>}
         {compact && <button type="button" onClick={onToggleCollapsed} aria-label="Expand sidebar"
-          className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><PanelLeftOpen size={16} /></button>}
+          className="rounded-lg p-2 text-slate-500 hover:bg-slate-200/70"><PanelLeftOpen size={16} /></button>}
         </div>
 
       <nav className="space-y-1 px-3 py-5" aria-label="Workspace">
@@ -90,8 +90,8 @@ const SideBar = ({
             title={compact ? label : undefined}
             className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${compact ? "justify-center" : ""} ${
               view === id
-                ? "bg-slate-900 font-medium text-white shadow-sm"
-                : "text-slate-600 hover:bg-slate-200 hover:text-slate-950"
+                ? "bg-teal-500 font-medium text-on-accent shadow-md shadow-teal-900/30"
+                : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-950"
             }`}
           >
             <Icon size={18} />
@@ -102,7 +102,7 @@ const SideBar = ({
           aria-current={view === "settings" ? "page" : undefined}
           title={compact ? "Settings" : undefined}
           className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${compact ? "justify-center" : ""} ${
-            view === "settings" ? "bg-slate-900 font-medium text-white shadow-sm" : "text-slate-600 hover:bg-slate-200 hover:text-slate-950"
+            view === "settings" ? "bg-teal-500 font-medium text-on-accent shadow-md shadow-teal-900/30" : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-950"
           }`}>
           <Settings2 size={18} />{!compact && "Settings"}
         </button>
@@ -113,7 +113,7 @@ const SideBar = ({
           type="button"
           onClick={() => { onNewConversation(); onCloseMobile() }}
           title={compact ? "New conversation" : undefined}
-          className={`mb-5 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 ${compact ? "md:px-2" : ""}`}
+          className={`mb-5 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300/70 bg-slate-100/50 px-3 py-2.5 text-sm font-medium text-slate-700 hover:border-teal-300 hover:bg-teal-50/30 ${compact ? "md:px-2" : ""}`}
         >
           <Plus size={16} />
           {!compact && "New conversation"}
@@ -133,8 +133,8 @@ const SideBar = ({
                 aria-current={activeConversationId === conversation.id ? "true" : undefined}
                 className={`w-full truncate rounded-lg px-3 py-2 text-left text-sm ${compact ? "md:flex md:justify-center" : ""} ${
                   activeConversationId === conversation.id
-                    ? "bg-slate-200 font-medium text-slate-900"
-                    : "text-slate-600 hover:bg-slate-200"
+                    ? "bg-slate-200/85 font-medium text-slate-900"
+                    : "text-slate-600 hover:bg-slate-200/70"
                 }`}
               >
                 {compact ? <MessageSquare size={16} /> : conversation.title}
@@ -146,9 +146,9 @@ const SideBar = ({
         )}
       </div>
 
-      <div className="border-t border-slate-200 p-3">
+      <div className="border-t border-slate-200/60 p-3">
         <div className={`flex items-center gap-3 rounded-xl px-2 py-2 ${compact ? "justify-center" : ""}`}>
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-100 font-semibold text-indigo-700">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pink-500 font-semibold text-on-accent shadow-md shadow-pink-900/30">
             {user.email.charAt(0).toUpperCase()}
           </div>
           {!compact && <div className="min-w-0 flex-1">
@@ -161,7 +161,7 @@ const SideBar = ({
             disabled={loggingOut}
             title="Sign out"
             aria-label="Sign out"
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-200 hover:text-slate-900 disabled:opacity-50"
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 disabled:opacity-50"
           >
             <LogOut size={17} />
           </button>}
@@ -171,7 +171,7 @@ const SideBar = ({
             disabled={loggingOut}
             title="Sign out"
             aria-label="Sign out"
-            className={`rounded-lg p-2 text-slate-500 hover:bg-slate-200 hover:text-slate-900 disabled:opacity-50 ${compact ? "" : "hidden"}`}
+            className={`rounded-lg p-2 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 disabled:opacity-50 ${compact ? "" : "hidden"}`}
           >
             <LogOut size={17} />
           </button>

@@ -59,7 +59,7 @@ const UserAdminPage = ({ currentUser }: UserAdminPageProps) => {
 
   return (
     <section className="min-h-0 flex-1 overflow-y-auto">
-      <header className="border-b border-slate-100 px-6 py-6 md:px-10">
+      <header className="border-b border-slate-200/60 bg-slate-50/60 px-6 py-6 backdrop-blur md:px-10">
         <h1 className="text-2xl font-semibold tracking-tight">Access management</h1>
         <p className="mt-1 text-sm text-slate-500">
           {isAdmin ? "Manage workspace roles and permissions." : "Grant or revoke WRITE access for users."}
@@ -72,7 +72,7 @@ const UserAdminPage = ({ currentUser }: UserAdminPageProps) => {
         {loading ? (
           <div className="flex items-center gap-2 py-10 text-sm text-slate-500"><LoaderCircle size={18} className="animate-spin" /> Loading users…</div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-slate-200">
+          <div className="ui-glass overflow-hidden rounded-2xl">
             {users.map((user, index) => {
               const protectedSystemAdmin = user.systemAdmin
               const canChange = isAdmin
@@ -86,7 +86,7 @@ const UserAdminPage = ({ currentUser }: UserAdminPageProps) => {
 
               return (
                 <article key={user.id} className={`flex flex-wrap items-center gap-4 px-4 py-4 md:px-5 ${index ? "border-t border-slate-100" : ""}`}>
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-50 font-semibold text-indigo-700">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-teal-300/35 bg-teal-50/45 font-semibold text-teal-700">
                     {(user.displayName || user.email).charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -94,7 +94,7 @@ const UserAdminPage = ({ currentUser }: UserAdminPageProps) => {
                     <p className="truncate text-xs text-slate-500">{user.email}</p>
                   </div>
                   {protectedSystemAdmin ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-300/40 bg-pink-50/70 px-3 py-1.5 text-xs font-semibold text-pink-700">
                       <ShieldCheck size={14} />System admin
                     </span>
                   ) : (
@@ -103,7 +103,7 @@ const UserAdminPage = ({ currentUser }: UserAdminPageProps) => {
                       <select value={user.role} disabled={!canChange || updatingId === user.id}
                         onChange={(event) => void changeRole(user, event.target.value as Role)}
                         aria-label={`Role for ${user.email}`}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 outline-none focus:border-indigo-400 disabled:bg-slate-100 disabled:text-slate-500">
+                        className="rounded-lg border border-slate-300 bg-slate-100/40 px-3 py-2 text-sm font-medium text-slate-800 outline-none focus:border-teal-400 disabled:bg-slate-100 disabled:text-slate-500">
                         {choices.map((role) => <option key={role} value={role}>{role}</option>)}
                       </select>
                       {updatingId === user.id && <LoaderCircle size={15} className="animate-spin" />}

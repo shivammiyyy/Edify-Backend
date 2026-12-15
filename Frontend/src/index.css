@@ -1,5 +1,79 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
+
+/* Palette: 60% charcoal canvas, 30% raised surfaces + off-white text, 10% teal/pink accents.
+   Dark is the default; `html.light` swaps the neutral and status scales. */
+:root {
+  --canvas: #021f28;
+  --surface: #06303c;
+  --on-accent: #021f28;
+  --art-grid: rgba(223, 252, 243, 0.06);
+  --art-glow-a: rgba(0, 181, 181, 0.22);
+  --art-glow-b: rgba(244, 77, 120, 0.22);
+
+  --n-50: #021f28;  --n-100: #0b3b49; --n-200: #12505f; --n-300: #1f6b7b; --n-400: #6f9fa3;
+  --n-500: #93b9b7; --n-600: #b6d6cf; --n-700: #cdebe3; --n-800: #dffcf3; --n-900: #dffcf3; --n-950: #f0fffa;
+
+  --t-50: #06343c;  --t-100: #08454d; --t-200: #0b5c64; --t-300: #00828a; --t-400: #00b5b5;
+  --t-500: #00b5b5; --t-600: #19c9c6; --t-700: #5adbd5;
+
+  --p-50: #3a1624;  --p-100: #4c1b2e; --p-200: #6e2540; --p-300: #a73a5c; --p-400: #f76a8d;
+  --p-500: #f44d78; --p-600: #f7678c; --p-700: #fa8fa9; --p-800: #fdb5c6;
+
+  --g-50: #06352f;  --g-100: #08463f; --g-200: #0c5f56; --g-600: #3ed4bd; --g-700: #66e2cf; --g-800: #a4f2e5;
+  --a-50: #382b0b;  --a-100: #4c3a10; --a-200: #6e5313; --a-700: #f6c453;
+
+  color-scheme: dark;
+}
+
+html.light {
+  --canvas: #dffcf3;
+  --surface: #f5fffc;
+  --art-grid: rgba(2, 31, 40, 0.08);
+  --art-glow-a: rgba(0, 181, 181, 0.18);
+  --art-glow-b: rgba(244, 77, 120, 0.2);
+
+  --n-50: #dffcf3;  --n-100: #c9f0e5; --n-200: #b0e1d5; --n-300: #8ec8bc; --n-400: #5d8c8d;
+  --n-500: #3f6c73; --n-600: #2b5660; --n-700: #17414d; --n-800: #0a303b; --n-900: #021f28; --n-950: #011820;
+
+  --t-50: #d4f7f2;  --t-100: #b5ece6; --t-200: #86dcd6; --t-300: #3fc4c0; --t-400: #00b5b5;
+  --t-500: #00b5b5; --t-600: #007f86; --t-700: #006a72;
+
+  --p-50: #fde8ee;  --p-100: #fbd0dc; --p-200: #f8aabf; --p-300: #f67c9b; --p-400: #f56688;
+  --p-500: #f44d78; --p-600: #de3563; --p-700: #b5254e; --p-800: #8c1c3c;
+
+  --g-50: #dcf8ef;  --g-100: #bff0e0; --g-200: #94e2cc; --g-600: #0f8a73; --g-700: #0b7562; --g-800: #095a4b;
+  --a-50: #fcf3d6;  --a-100: #f8e6ac; --a-200: #f0d47a; --a-700: #8a5a0a;
+
+  color-scheme: light;
+}
+
+@theme {
+  --color-white: var(--surface);
+  --color-on-accent: var(--on-accent);
+
+  --color-slate-50: var(--n-50);   --color-slate-100: var(--n-100); --color-slate-200: var(--n-200);
+  --color-slate-300: var(--n-300); --color-slate-400: var(--n-400); --color-slate-500: var(--n-500);
+  --color-slate-600: var(--n-600); --color-slate-700: var(--n-700); --color-slate-800: var(--n-800);
+  --color-slate-900: var(--n-900); --color-slate-950: var(--n-950);
+
+  --color-teal-50: var(--t-50);   --color-teal-100: var(--t-100); --color-teal-200: var(--t-200);
+  --color-teal-300: var(--t-300); --color-teal-400: var(--t-400); --color-teal-500: var(--t-500);
+  --color-teal-600: var(--t-600); --color-teal-700: var(--t-700);
+
+  --color-pink-50: var(--p-50);   --color-pink-100: var(--p-100); --color-pink-200: var(--p-200);
+  --color-pink-300: var(--p-300); --color-pink-400: var(--p-400); --color-pink-500: var(--p-500);
+  --color-pink-600: var(--p-600); --color-pink-700: var(--p-700); --color-pink-800: var(--p-800);
+
+  --color-rose-50: var(--p-50);   --color-rose-100: var(--p-100); --color-rose-200: var(--p-200);
+  --color-rose-300: var(--p-300); --color-rose-600: var(--p-600); --color-rose-700: var(--p-700);
+  --color-rose-800: var(--p-800);
+
+  --color-emerald-50: var(--g-50);   --color-emerald-100: var(--g-100); --color-emerald-200: var(--g-200);
+  --color-emerald-600: var(--g-600); --color-emerald-700: var(--g-700); --color-emerald-800: var(--g-800);
+
+  --color-amber-50: var(--a-50); --color-amber-100: var(--a-100); --color-amber-200: var(--a-200);
+  --color-amber-700: var(--a-700);
+}
 
 :root {
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -7,8 +81,11 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: #ffffff;
-  color: #0f172a;
+  background: var(--canvas);
+  color: var(--n-800);
+  position: fixed;
+  width: 100%;
+  height: 100%;
 }
 
 html,
@@ -17,6 +94,7 @@ body,
   min-width: 320px;
   min-height: 100%;
   margin: 0;
+  background: var(--canvas);
 }
 
 button,
@@ -24,6 +102,23 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+input,
+select,
+textarea {
+  background-color: var(--surface);
+  color: var(--n-800);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--n-400);
+}
+
+select option {
+  background-color: var(--surface);
+  color: var(--n-800);
 }
 
 button:not(:disabled) {
@@ -35,8 +130,13 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #6366f1;
+  outline: 2px solid var(--t-400);
   outline-offset: 2px;
+}
+
+::selection {
+  background: var(--t-300);
+  color: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -48,29 +148,73 @@ textarea:focus-visible {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
+  .book-scene,
+  .book-cover,
+  .book-pages,
+  .book-page-right,
+  .book-page-left {
+    transform: none !important;
+  }
 }
 
-html.dark {
-  color-scheme: dark;
-  background: #020617;
-  color: #e2e8f0;
+.ui-art-grid {
+  background-image:
+    linear-gradient(to right, var(--art-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--art-grid) 1px, transparent 1px);
+  background-size: 30px 30px;
 }
 
-html.dark .bg-white { background-color: #0f172a; }
-html.dark .bg-slate-50 { background-color: #111827; }
-html.dark .bg-slate-100 { background-color: #1e293b; }
-html.dark .bg-slate-200 { background-color: #334155; }
-html.dark .text-slate-950,
-html.dark .text-slate-900 { color: #f1f5f9; }
-html.dark .text-slate-800,
-html.dark .text-slate-700 { color: #e2e8f0; }
-html.dark .text-slate-600,
-html.dark .text-slate-500 { color: #94a3b8; }
-html.dark .text-slate-400 { color: #64748b; }
-html.dark .border-slate-100,
-html.dark .border-slate-200 { border-color: #263244; }
-html.dark .border-slate-300 { border-color: #475569; }
-html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #263244; }
-html.dark input,
-html.dark select,
-html.dark textarea { background-color: #0f172a; color: #e2e8f0; }
+.ui-glass {
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--n-200) 60%, transparent);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(10px);
+}
+
+.ui-hero-glow {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(64px);
+  pointer-events: none;
+}
+
+.ui-hero-glow-teal {
+  background: radial-gradient(circle, var(--art-glow-a) 0%, transparent 70%);
+}
+
+.ui-hero-glow-pink {
+  background: radial-gradient(circle, var(--art-glow-b) 0%, transparent 70%);
+}
+
+.book-scene {
+  perspective: 1400px;
+}
+
+.book-cover,
+.book-pages,
+.book-page-right,
+.book-page-left {
+  transform-style: preserve-3d;
+  transition: transform 0.6s ease;
+}
+
+.book-scene:hover .book-cover {
+  transform: rotateY(-46deg);
+}
+
+.book-scene:hover .book-pages {
+  transform: rotateY(-22deg);
+}
+
+.book-scene:hover .book-page-right {
+  transform: rotateY(-34deg);
+}
+
+.book-scene:hover .book-page-left {
+  transform: rotateY(-8deg);
+}
+
+.book-spine-shadow {
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06), 0 12px 30px rgba(0, 0, 0, 0.35);
+}

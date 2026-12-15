@@ -3,9 +3,10 @@ spring:
     name: rag-ingestor
 
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/rag_ingestor}
-    username: ${DATABASE_USERNAME:rag_app}
-    password: ${DATABASE_PASSWORD:rag_app_dev_password}
+    url: ${SUPABASE_DB_URL:${DATABASE_URL:jdbc:postgresql://localhost:5432/rag_ingestor}}
+    username: ${SUPABASE_DB_USERNAME:${DATABASE_USERNAME:rag_app}}
+    password: ${SUPABASE_DB_PASSWORD:${DATABASE_PASSWORD:rag_app_dev_password}}
+    driver-class-name: org.postgresql.Driver
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
@@ -24,7 +25,7 @@ spring:
 
   data:
     redis:
-      url: ${REDIS_URL:redis://localhost:6379}
+      url: redis-cli -u redis://default:u9rLghRKLpovrP8qCITiYRSib6v4tUYI@redis-19071.crce286.ap-south-1-1.ec2.cloud.redislabs.com:19071
 
   jpa:
     hibernate:
@@ -54,7 +55,7 @@ spring:
             scope: [openid, profile, email]
 
 server:
-  port: 8080
+  port: ${SERVER_PORT:8081}
 
 management:
   endpoints:
@@ -77,15 +78,19 @@ app:
     # ADMIN + systemAdmin=true; everyone else starts at READ until an ADMIN/CUSTODIAN
     # upgrades them via PUT /api/admin/users/{id}/role.
     admin-email: ${APP_ADMIN_EMAIL:admin@example.com}
-    oauth-success-url: ${OAUTH_SUCCESS_URL:/}
+    oauth-success-url: ${OAUTH_SUCCESS_URL:http://localhost:8080/}
 
   frontend:
-    origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+    origin: ${FRONTEND_ORIGIN:http://localhost:8080}
 
   documents:
     max-upload-bytes: ${MAX_UPLOAD_BYTES:10485760}
 
   storage:
+    provider: ${STORAGE_PROVIDER:minio}   # minio | supabase
+    supabase:
+      url: ${SUPABASE_URL:}
+      service-key: ${SUPABASE_SERVICE_ROLE_KEY:}
     endpoint: ${OBJECT_STORAGE_ENDPOINT:http://localhost:9000}
     access-key: ${OBJECT_STORAGE_ACCESS_KEY:edify-local-access}
     secret-key: ${OBJECT_STORAGE_SECRET_KEY:edify-local-secret}

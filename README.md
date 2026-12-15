@@ -122,7 +122,9 @@ See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full write-up.
 | 🦙 **Ollama models** | Both options | `qwen3:8b` (chat) and `qwen3-embedding:0.6b` (1024-dim embeddings) |
 
 > [!TIP]
-> Set the Google OAuth redirect URI to `http://localhost:8080/login/oauth2/code/google` and the authorized origin to `http://localhost:8080` (plus `http://localhost:5173` for Option B).
+> Set Google OAuth based on your run mode:
+> - Option A (all Docker): redirect URI `http://localhost:8080/login/oauth2/code/google`, origin `http://localhost:8080`
+> - Option B (native dev split): redirect URI `http://localhost:8081/login/oauth2/code/google`, origin `http://localhost:8080`
 
 ### Option A — Everything in Docker
 
@@ -179,14 +181,14 @@ Docker supplies the infrastructure; the backend and frontend run natively for fa
 # Infrastructure: Postgres + pgvector, Redis, MinIO, Kafka, Adminer
 docker compose -f docker-compose.dev.yml up -d
 
-# Terminal 1 — backend on :8080 (Spring Boot does not auto-load .env)
+# Terminal 1 — backend on :8081 (Spring Boot does not auto-load .env)
 $env:GOOGLE_CLIENT_ID     = "your-google-client-id"
 $env:GOOGLE_CLIENT_SECRET = "your-google-client-secret"
 $env:APP_ADMIN_EMAIL      = "you@example.com"
 $env:OAUTH_SUCCESS_URL    = "http://localhost:5173/"
 mvn spring-boot:run
 
-# Terminal 2 — frontend on :5173 with hot reload
+# Terminal 2 — frontend on :8080 with hot reload
 cd Frontend
 npm ci
 npm run dev
@@ -194,9 +196,9 @@ npm run dev
 
 | Service | URL |
 |---|---|
-| Frontend (Vite) | http://localhost:5173 |
-| Backend API | http://localhost:8080 |
-| Swagger UI | http://localhost:8080/swagger-ui/index.html |
+| Frontend (Vite) | http://localhost:8080 |
+| Backend API | http://localhost:8081 |
+| Swagger UI | http://localhost:8081/swagger-ui/index.html |
 | MinIO console | http://localhost:9001 |
 | Adminer (DB browser) | http://localhost:8081 |
 | Kafka (host) | `localhost:29092` |

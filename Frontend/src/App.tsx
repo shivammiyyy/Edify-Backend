@@ -59,7 +59,7 @@ function App() {
 
   if (loading) {
     return (
-      <main className="flex min-h-dvh items-center justify-center gap-3 bg-slate-50 text-sm text-slate-500">
+      <main className="ui-art-grid flex min-h-dvh items-center justify-center gap-3 bg-slate-50 text-sm text-slate-500">
         <LoaderCircle className="animate-spin" size={19} /> Connecting to your workspace…
       </main>
     )
@@ -68,7 +68,7 @@ function App() {
   if (user) {
     return (
       <>
-        {error && <div role="alert" className="fixed right-4 top-4 z-[60] max-w-md rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 shadow-lg">{error}</div>}
+        {error && <div role="alert" className="fixed right-4 top-4 z-[60] max-w-md rounded-xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-sm text-rose-800 shadow-lg">{error}</div>}
         <Workspace user={user} onLogout={() => void signOut()} loggingOut={loggingOut} />
       </>
     )
@@ -77,7 +77,7 @@ function App() {
   return (
     <>
       {error && (
-        <div role="alert" className="fixed inset-x-4 top-4 z-[60] mx-auto flex max-w-2xl items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 shadow-lg">
+        <div role="alert" className="fixed inset-x-4 top-4 z-[60] mx-auto flex max-w-2xl items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-sm text-rose-800 shadow-lg">
           <span>{error}. Make sure the backend is running, then try again.</span>
           <button type="button" onClick={() => void loadSession()} className="inline-flex shrink-0 items-center gap-2 font-medium">
             <RefreshCw size={15} />Retry

@@ -30,7 +30,7 @@ services:
       retries: 20
 
   kafka:
-    image: apache/kafka:3.9.0
+    image: apache/kafka:4.0.0
     restart: unless-stopped
     environment:
       KAFKA_NODE_ID: 1
@@ -107,6 +107,7 @@ services:
       DATABASE_URL: jdbc:postgresql://postgres:5432/rag_ingestor
       DATABASE_USERNAME: rag_app
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-rag_app_dev_password}
+      SERVER_PORT: 8080
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-changeme}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-changeme}
       APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-admin@example.com}

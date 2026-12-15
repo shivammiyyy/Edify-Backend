@@ -42,19 +42,19 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("edify.sidebar-collapsed") === "true")
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [theme, setTheme] = useState<ThemePreference>(() => {
-    const preference = localStorage.getItem("edify.theme")
-    return preference === "light" || preference === "dark" ? preference : "system"
+    const preference = localStorage.getItem("edify.theme.v2")
+    return preference === "light" || preference === "system" ? preference : "dark"
   })
   const [requestError, setRequestError] = useState("")
   const scrollRef = useRef<HTMLDivElement>(null)
   const nextId = useRef(0)
 
   useEffect(() => {
-    localStorage.setItem("edify.theme", theme)
+    localStorage.setItem("edify.theme.v2", theme)
     const media = window.matchMedia("(prefers-color-scheme: dark)")
     const updateTheme = () => {
       const dark = theme === "dark" || (theme === "system" && media.matches)
-      document.documentElement.classList.toggle("dark", dark)
+      document.documentElement.classList.toggle("light", !dark)
       document.documentElement.style.colorScheme = dark ? "dark" : "light"
     }
     updateTheme()
@@ -173,7 +173,7 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
   }
 
   return (
-    <div className="flex h-dvh min-h-[560px] overflow-hidden bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="ui-art-grid relative flex h-dvh min-h-[560px] overflow-hidden bg-slate-50 text-slate-800">
       <SideBar
         user={user}
         view={view}
@@ -190,18 +190,20 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
         loggingOut={loggingOut}
       />
 
-      <main className="flex min-w-0 flex-1 flex-col bg-white dark:bg-slate-950">
-        <header className="flex min-h-16 items-center gap-3 border-b border-slate-100 px-4 md:px-7 dark:border-slate-800">
+      <main className="relative flex min-w-0 flex-1 flex-col bg-slate-50">
+        <div aria-hidden="true" className="ui-hero-glow ui-hero-glow-teal -left-14 top-16 h-56 w-56" />
+        <div aria-hidden="true" className="ui-hero-glow ui-hero-glow-pink bottom-14 right-8 h-48 w-48" />
+        <header className="relative z-10 flex min-h-16 items-center gap-3 border-b border-slate-200/50 bg-slate-50/80 px-4 backdrop-blur md:px-7">
           <button type="button" onClick={() => setMobileSidebarOpen(true)} aria-label="Open navigation"
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-slate-800">
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 md:hidden">
             <Menu size={19} />
           </button>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{titles[view].title}</p>
-            <p className="hidden truncate text-xs text-slate-500 sm:block dark:text-slate-400">{titles[view].subtitle}</p>
+            <p className="truncate text-sm font-semibold text-slate-900">{titles[view].title}</p>
+            <p className="hidden truncate text-xs text-slate-500 sm:block">{titles[view].subtitle}</p>
           </div>
           {view === "chat" && (
-            <div className="hidden items-center gap-2 rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 sm:flex dark:bg-indigo-950 dark:text-indigo-300">
+            <div className="hidden items-center gap-2 rounded-full border border-teal-400/30 bg-teal-50/35 px-3 py-1.5 text-xs font-medium text-teal-700 sm:flex">
               <Sparkles size={14} /> Private knowledge search
             </div>
           )}
@@ -217,11 +219,11 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
           <SettingsPage user={user} theme={theme} onThemeChange={setTheme} />
         ) : (
           <>
-            <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-8 md:px-10">
+            <div ref={scrollRef} className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 py-8 md:px-10">
               <div className="mx-auto flex max-w-3xl flex-col gap-7">
                 {messages.length === 0 ? (
                   <div className="flex min-h-[55vh] flex-col items-center justify-center text-center">
-                    <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+                    <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-teal-300/35 bg-teal-50/45 text-teal-600 shadow-lg shadow-teal-900/20">
                       <BookOpen size={25} />
                     </div>
                     <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">How can I help?</h1>
@@ -238,7 +240,7 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
                           key={suggestion}
                           type="button"
                           onClick={() => setQuestion(suggestion)}
-                          className="rounded-xl border border-slate-200 p-4 text-left text-sm text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+                            className="rounded-xl border border-slate-200/75 bg-slate-100/35 p-4 text-left text-sm text-slate-600 transition hover:-translate-y-0.5 hover:border-teal-300 hover:bg-teal-50/35"
                         >
                           {suggestion}
                         </button>
@@ -247,7 +249,7 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
                   </div>
                 ) : messages.map((message) => (
                   <article key={message.id} className="space-y-4">
-                    <div className="ml-auto max-w-[90%] rounded-2xl rounded-br-sm bg-slate-100 px-4 py-3 text-sm leading-6 md:max-w-[80%]">
+                    <div className="ml-auto max-w-[90%] rounded-2xl rounded-br-sm border border-slate-300/60 bg-slate-100 text-slate-800 px-4 py-3 text-sm leading-6 shadow-sm md:max-w-[80%]">
                       {message.question}
                     </div>
                     <div className="max-w-[95%] text-sm leading-7 md:max-w-[90%]">
@@ -268,10 +270,10 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
                           </div>
                         )
                       ) : message.error ? (
-                        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
+                        <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-4 text-rose-800">
                           <p>{message.error}</p>
                           {message.userMessageId && <button type="button" onClick={() => retryMessage(message)}
-                            className="mt-3 inline-flex items-center gap-2 rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold hover:bg-rose-100 dark:border-rose-800 dark:hover:bg-rose-900">
+                            className="mt-3 inline-flex items-center gap-2 rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold hover:bg-rose-100">
                             <RotateCcw size={13} /> Retry response
                           </button>}
                         </div>
@@ -289,10 +291,10 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
               </div>
             </div>
 
-            <div className="border-t border-slate-100 px-4 pb-5 pt-4 md:px-10">
+            <div className="relative z-10 border-t border-slate-200/50 bg-slate-50/70 px-4 pb-5 pt-4 backdrop-blur md:px-10">
               <form onSubmit={ask} className="mx-auto max-w-3xl">
                 {requestError && <p role="alert" className="mb-2 text-sm text-rose-700">{requestError}</p>}
-                <div className="flex items-end gap-3 rounded-2xl border border-slate-300 bg-white p-2 shadow-sm transition focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-50">
+                <div className="ui-glass flex items-end gap-3 rounded-2xl p-2 transition focus-within:border-teal-400 focus-within:ring-4 focus-within:ring-teal-50">
                   <textarea
                     rows={1}
                     value={question}
@@ -305,13 +307,13 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
                     }}
                     placeholder="Ask a question about your documents…"
                     aria-label="Question"
-                    className="max-h-40 min-h-11 flex-1 resize-y bg-transparent px-3 py-3 text-sm outline-none placeholder:text-slate-400"
+                    className="max-h-40 min-h-11 flex-1 resize-y !bg-transparent px-3 py-3 text-sm outline-none placeholder:text-slate-400"
                   />
                   <button
                     type="submit"
                     disabled={!question.trim() || messages.some((message) => message.pending)}
                     aria-label="Send question"
-                    className="mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                    className="mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pink-500 text-on-accent shadow-md shadow-pink-900/30 transition hover:-translate-y-0.5 hover:bg-pink-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
                   >
                     <ArrowUp size={19} />
                   </button>
@@ -357,10 +359,10 @@ function toMessages(detail: ConversationDetail): Message[] {
 
 function SourceCards({ sources }: { sources: SourceCitation[] }) {
   if (!sources.length) return null
-  return <div className="mt-4 border-t border-slate-100 pt-3">
+  return <div className="mt-4 border-t border-slate-200/60 pt-3">
     <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Sources</p>
     <div className="grid gap-2">
-      {sources.map((source, index) => <div key={source.chunkId} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      {sources.map((source, index) => <div key={source.chunkId} className="rounded-xl border border-slate-200/70 bg-slate-100/40 p-3">
         <div className="flex items-center justify-between gap-3">
           <span className="truncate text-xs font-semibold text-slate-700">[{index + 1}] {source.documentName}</span>
           <span className="shrink-0 text-[11px] text-slate-400">{Math.round(source.score * 100)}% match</span>

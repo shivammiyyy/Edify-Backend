@@ -5,6 +5,14 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>edify</title>
+    <meta name="theme-color" content="#021F28" />
+    <script>
+      (function () {
+        var pref = localStorage.getItem("edify.theme.v2");
+        var light = pref === "light" || (pref === "system" && !matchMedia("(prefers-color-scheme: dark)").matches);
+        if (light) document.documentElement.classList.add("light");
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

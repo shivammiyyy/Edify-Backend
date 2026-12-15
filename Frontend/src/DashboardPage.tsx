@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+﻿import { useEffect, useState } from "react"
 import { Activity, ArrowRight, Bot, CheckCircle2, Clock3, FileText, Folder, MessageSquare, Sparkles } from "lucide-react"
 import { api, type CurrentUser, type DocumentItem, type FolderContents } from "./api"
 import { Button, Card } from "./Commons/ui"
@@ -43,7 +43,7 @@ const DashboardPage = ({ user, conversationCount, onAsk, onOpenDocuments }: Dash
     <section className="min-h-0 flex-1 overflow-y-auto bg-slate-50">
       <div className="mx-auto max-w-6xl space-y-8 px-5 py-8 md:px-10 md:py-10">
         <header>
-          <p className="text-sm font-medium text-indigo-600">Your workspace</p>
+          <p className="text-sm font-medium text-teal-600">Your workspace</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950 md:text-4xl">
             Good to see you, {user.email.split("@")[0]}
           </h1>
@@ -61,23 +61,25 @@ const DashboardPage = ({ user, conversationCount, onAsk, onOpenDocuments }: Dash
         </div>
 
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,0.9fr)]">
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <section className="ui-glass overflow-hidden rounded-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <div>
                 <h2 className="font-semibold text-slate-900">Recent documents</h2>
                 <p className="mt-1 text-xs text-slate-500">Recently added to your accessible workspace</p>
               </div>
-              <button type="button" onClick={onOpenDocuments} className="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-700">
+              <button type="button" onClick={onOpenDocuments} className="inline-flex items-center gap-1 text-sm font-medium text-teal-600 hover:text-teal-700">
                 Browse <ArrowRight size={15} />
               </button>
             </div>
             {loading ? (
               <div className="space-y-3 p-5">{[0, 1, 2].map((item) => <div key={item} className="h-12 animate-pulse rounded-lg bg-slate-100" />)}</div>
+            ) : error ? (
+              <p className="px-5 py-10 text-center text-sm text-slate-500">Recent documents are unavailable right now.</p>
             ) : recent.length ? (
               <div className="divide-y divide-slate-100">
                 {recent.map((document) => (
                   <div key={document.id} className="flex items-center gap-3 px-5 py-3.5">
-                    <span className="rounded-lg bg-slate-100 p-2 text-slate-500"><FileText size={17} /></span>
+                    <span className="rounded-lg bg-teal-50 p-2 text-teal-600"><FileText size={17} /></span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-slate-800">{document.filename}</p>
                       <p className="mt-0.5 text-xs text-slate-500">{new Date(document.createdAt).toLocaleDateString()}</p>
@@ -93,13 +95,13 @@ const DashboardPage = ({ user, conversationCount, onAsk, onOpenDocuments }: Dash
               <div className="px-5 py-12 text-center">
                 <FileText className="mx-auto text-slate-300" size={28} />
                 <p className="mt-3 text-sm font-medium text-slate-700">Your knowledge base is ready for its first document</p>
-                <button type="button" onClick={onOpenDocuments} className="mt-3 text-sm font-semibold text-indigo-600">Add a document</button>
+                <button type="button" onClick={onOpenDocuments} className="mt-3 text-sm font-semibold text-teal-600">Add a document</button>
               </div>
             )}
           </section>
 
-          <section className="rounded-2xl border border-indigo-100 bg-white p-5 md:p-6">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><Sparkles size={19} /></div>
+          <section className="ui-glass rounded-2xl p-5 md:p-6">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-600"><Sparkles size={19} /></div>
             <h2 className="mt-4 text-lg font-semibold text-slate-900">Ask your knowledge base</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">
               Get a grounded answer from documents you can access, with source citations.
@@ -118,7 +120,7 @@ const DashboardPage = ({ user, conversationCount, onAsk, onOpenDocuments }: Dash
           </section>
         </div>
 
-        <section className="rounded-2xl border border-slate-200 bg-white">
+        <section className="ui-glass rounded-2xl">
           <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-4">
             <Activity size={17} className="text-slate-500" />
             <div>
@@ -129,7 +131,7 @@ const DashboardPage = ({ user, conversationCount, onAsk, onOpenDocuments }: Dash
           {recent.length ? <div className="divide-y divide-slate-100 sm:grid sm:grid-cols-2 sm:divide-y-0">
             {recent.slice(0, 4).map((document, index) => (
               <div key={document.id} className={`flex items-center gap-3 px-5 py-3.5 ${index > 1 ? "sm:border-t sm:border-slate-100" : ""}`}>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 text-indigo-600"><FileText size={15} /></span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-teal-50 text-teal-600"><FileText size={15} /></span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-slate-700"><span className="font-medium">{document.filename}</span> added</p>
                   <p className="mt-0.5 text-xs text-slate-500">{new Date(document.createdAt).toLocaleString()}</p>
@@ -153,8 +155,8 @@ function Metric({ icon: Icon, label, value, loading }: {
   loading: boolean
 }) {
   return (
-    <Card className="p-5">
-      <span className="inline-flex rounded-lg bg-slate-100 p-2 text-slate-600"><Icon size={17} /></span>
+    <Card className="border-slate-200/70 bg-slate-100/35 p-5 shadow-sm shadow-black/15">
+      <span className="inline-flex rounded-lg border border-teal-300/30 bg-teal-50/45 p-2 text-teal-600"><Icon size={17} /></span>
       <p className="mt-4 text-sm text-slate-500">{label}</p>
       {loading ? <div className="mt-2 h-8 w-12 animate-pulse rounded bg-slate-100" /> : (
         <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
