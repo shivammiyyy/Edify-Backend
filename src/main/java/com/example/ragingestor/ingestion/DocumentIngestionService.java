@@ -207,6 +207,7 @@ public class DocumentIngestionService {
 
         chunkVectorRepository.deleteEmbeddingsForVersion(versionId);
         documentChunkRepository.deleteByDocumentIdAndVersionId(documentId, versionId);
+        List<DocumentChunk> preparedChunks = new java.util.ArrayList<>(textChunks.size());
         for (int i = 0; i < textChunks.size(); i++) {
             if (embeddings.get(i).length != embeddingDimension) {
                 throw new IllegalStateException("embedding dimension must be " + embeddingDimension
@@ -219,8 +220,12 @@ public class DocumentIngestionService {
             chunk.setContent(textChunks.get(i));
             chunk.setMinRoleRequired(document.getMinRoleRequired());
             chunk.setCreatedBy(actorUserId);
-            chunk = documentChunkRepository.saveAndFlush(chunk);
-            chunkVectorRepository.upsertEmbedding(chunk.getId(), embeddings.get(i));
+            preparedChunks.add(chunk);
+        }
+
+        preparedChunks = documentChunkRepository.saveAllAndFlush(preparedChunks);
+        for (int i = 0; i < preparedChunks.size(); i++) {
+            chunkVectorRepository.upsertEmbedding(preparedChunks.get(i).getId(), embeddings.get(i));
         }
 
         version.setStatus(DocumentVersion.VersionStatus.READY);
@@ -277,7 +282,7 @@ public class DocumentIngestionService {
             chunk.setContent(textChunks.get(i));
             chunk.setMinRoleRequired(doc.getMinRoleRequired());
             chunk.setCreatedBy(actorUserId);
-            chunk = documentChunkRepository.saveAndFlush(chunk);
+            chunk = documentChunkRepository.save(chunk);
             chunkVectorRepository.upsertEmbedding(chunk.getId(), embeddings.get(i));
         }
         return textChunks.size();

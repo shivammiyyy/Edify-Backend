@@ -17,7 +17,7 @@ Browser / API client
        v
 Spring Boot :8080
   |-- Spring Security: OAuth2/OIDC login, HTTP session, role checks
-  |-- POST /api/documents --> persist document/version/job + original in MinIO
+  |-- POST /api/documents --> persist document/version/job + original in AWS S3
   |                            |
   |                            `--> Kafka: edify.document.uploaded
   |                                      |
@@ -32,51 +32,50 @@ Spring Boot :8080
   `-- Redis --> embedding cache + per-user rate limits
         |
         +-- PostgreSQL + pgvector :5432
-        +-- MinIO object storage :9000
+        +-- External AWS S3 bucket
         +-- Kafka asynchronous ingestion
         `-- Ollama locally or configured cloud AI providers
 ```
 
 ## Runtime and deployment
 
-Compose files cover the full containerized stack, a production-like bundled app, and the
-native hot-reload development setup:
+Compose files run the app and Kafka. PostgreSQL/pgvector, Upstash Redis, AWS S3, and
+Google Gemini API are external services. Ollama/OpenAI-compatible providers remain
+available when explicitly selected in configuration:
 
 | File | Purpose | Services |
 | --- | --- | --- |
-| `docker-compose.yml` | Complete local stack | `frontend` (Nginx), `backend` (non-root Spring Boot), PostgreSQL/pgvector, Redis, Kafka, MinIO, and Ollama |
-| `docker-compose.dev.yml` | Native hot reload | Postgres/pgvector, Redis, MinIO, Kafka, Adminer — backend/frontend run natively; Ollama runs on the host |
-| `docker-compose.prod.yml` | Production-like bundled app | `app` (non-root Spring Boot + bundled frontend), Postgres, Redis, MinIO, and Kafka |
+| `docker-compose.yml` | Local app stack | `frontend` (Nginx), `backend` (non-root Spring Boot), and Kafka |
+| `docker-compose.dev.yml` | Native hot reload | Kafka; backend/frontend run natively |
+| `docker-compose.prod.yml` | Production-like bundled app | `app` (non-root Spring Boot + bundled frontend) and Kafka |
 
 The default `docker compose up --build -d` uses separate frontend/backend containers.
 Nginx proxies API, OAuth, and streaming requests to Spring Boot on the same browser
-origin. Run `docker compose exec ollama ollama pull qwen3:8b` and
-`docker compose exec ollama ollama pull qwen3-embedding:0.6b` once to initialize the
-persistent local models.
+origin. The application uses the configured Gemini API by default; no local model
+container or model download is required.
 
 `docker-compose.prod.yml` runs:
 
 | Service | Purpose | Persistence / connection |
 | --- | --- | --- |
 | `app` | Spring Boot API and embedded Vert.x | Port `8080`; connects to Compose services and configured local/cloud AI provider |
-| `db` | PostgreSQL 16 with pgvector | Port `5432`; `postgres_data` volume |
-| `redis` | Embedding cache and rate-limit counters | Internal `6379`; `redis_data` volume |
-| `minio` | S3-compatible storage for original document versions | Ports `9000`/`9001`; `object_data` volume |
 | `kafka` | Single-node KRaft broker for asynchronous document events | Internal `9092`; host `29092`; `kafka_data` volume |
+
+The application connects to external PostgreSQL/pgvector, Upstash Redis, and AWS S3 using the
+`POSTGRES_*`, `UPSTASH_REDIS_URI`, and `AWS_*` environment variables. Production-like Compose also
+requires configured chat and embeddings endpoints/models; it does not provision AI models.
 
 `Dockerfile` builds the frontend into the Spring Boot image for the bundled app option.
 `Dockerfile.backend` builds a backend-only image, and `Frontend/Dockerfile` builds the
 static SPA into Nginx for the default stack. Both backend images run as an unprivileged
 UID and include a readiness-based health check.
 
-The default chat model is `qwen3:8b`; the default embedding model is
-`qwen3-embedding:0.6b`. The embedding database column is
-`vector(1024)`, matching that model's output dimension.
-
-Set `AI_PROVIDER=cloud` to select the OpenAI-compatible `LlmProvider` and
-`EmbeddingProvider`; configure `LLM_URL`, `LLM_MODEL`, `LLM_API_KEY`, `EMBEDDINGS_URL`,
-`EMBEDDINGS_MODEL`, and `EMBEDDINGS_API_KEY` for those endpoints. Cloud embedding output
-must remain 1024 dimensions to fit the existing pgvector schema.
+The default provider is Google Gemini API Studio, using `gemini-2.5-flash` for generation
+and `gemini-embedding-001` for embeddings. One `GEMINI_API_KEY` (or the existing `API_KEY`
+alias) authenticates both API methods. Embeddings request `RETRIEVAL_DOCUMENT` for chunks
+and `RETRIEVAL_QUERY` for searches, with 1024 output dimensions to match `vector(1024)`.
+Set `AI_PROVIDER=ollama` for local Ollama or `AI_PROVIDER=cloud` for OpenAI-compatible
+endpoints.
 
 RAG retrieval combines authorization-filtered pgvector cosine results and PostgreSQL
 English full-text results. `WeightedHybridReranker` uses 0.7 vector and 0.3 normalized
@@ -103,10 +102,10 @@ specification at `/v3/api-docs`. Both require an authenticated session. State-ch
 requests require the CSRF token from `/api/csrf`, as in the rest of the application.
 
 The Docker entrypoint at `docker/initdb/00-pgvector.sql` enables pgvector when a
-new database volume is first initialized. Spring then applies
-`src/main/resources/schema.sql`; Hibernate validates the resulting schema.
+new database volume is first initialized. Flyway applies versioned migrations from
+`src/main/resources/db/migration`; Hibernate validates the resulting schema.
 Database data persists in the named volume across normal container restarts.
-Original files live in a MinIO bucket created by the application on first upload.
+Original files live in an existing AWS S3 bucket configured through `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_BUCKET_NAME`, and `AWS_REGION`. The IAM credentials need `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` access to that bucket; the application does not create buckets.
 PostgreSQL stores their content hashes, storage keys, version metadata, and chunk
 references; extracted text is what gets chunked and embedded.
 
@@ -120,12 +119,16 @@ replay after a process restart. Important settings include:
 | --- | --- |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth web client credentials |
 | `APP_ADMIN_EMAIL` | Verified Google email assigned the protected system ADMIN role |
-| `DATABASE_PASSWORD` | Database password |
-| `LLM_URL`, `LLM_MODEL` | Ollama chat API URL and model |
-| `EMBEDDINGS_URL`, `EMBEDDINGS_MODEL`, `EMBEDDINGS_DIMENSION` | Embeddings API, model, and vector size |
-| `AI_PROVIDER` | `ollama` (default) or OpenAI-compatible `cloud` provider |
-| `LLM_API_KEY`, `EMBEDDINGS_API_KEY` | Optional bearer credentials for cloud providers |
-| `REDIS_URL` | Redis URI (`redis://` locally or `rediss://` for TLS-managed Redis) |
+| `POSTGRES_URL`, `POSTGRES_USERNAME`, `POSTGRES_PASSWORD` | External PostgreSQL connection |
+| `UPSTASH_REDIS_URI` | External Upstash Redis connection URI |
+| `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_BUCKET_NAME`, `AWS_REGION` | AWS S3 object storage credentials and bucket |
+| `GEMINI_API_KEY`, `GEMINI_LLM_MODEL`, `GEMINI_EMBEDDINGS_MODEL` | Google Gemini API key and models |
+| `GEMINI_API_BASE_URL`, `EMBEDDINGS_DIMENSION` | Gemini API base URL and embedding size (must match pgvector) |
+| `AI_PROVIDER` | `gemini` (default), `ollama`, or OpenAI-compatible `cloud` provider |
+| `LLM_URL`, `LLM_API_KEY`, `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY` | Optional settings for Ollama or OpenAI-compatible provider modes |
+| `UPSTASH_REDIS_URI` | Upstash Redis URI (`rediss://`); `REDIS_URL` remains supported as a fallback |
+| `AWS_ACCESS_KEY`, `AWS_SECRET_KEY` | IAM credentials scoped to the document bucket |
+| `AWS_BUCKET_NAME`, `AWS_REGION` | Existing S3 bucket and its region |
 | `EMBEDDING_CACHE_TTL` | Redis embedding cache lifetime |
 | `DOCUMENTS_PER_MINUTE`, `MESSAGES_PER_MINUTE` | Per-user request limits for expensive operations |
 | `KAFKA_ENABLED` | Use Kafka ingestion transport (`true` locally) or direct Vert.x dispatch (`false` for hosted fallback) |
@@ -187,7 +190,7 @@ For create/update, the ingestion service:
 
 1. Saves document metadata and marks it as processing.
 2. Splits text into overlapping, word-count-based chunks.
-3. Requests one embedding per chunk from Ollama.
+3. Requests one embedding per chunk from the configured embedding provider (Gemini by default).
 4. Saves each chunk and its vector.
 5. Marks the document `READY` when the operation succeeds.
 
@@ -202,7 +205,7 @@ marks the document `DELETED`.
 1. `QueryIntentClassifier` asks the chat model whether the question is in scope for
    the configured corpus description. Out-of-scope requests are declined before
    vector retrieval.
-2. `VectorSearchService` embeds an in-scope query using Ollama.
+2. `VectorSearchService` embeds an in-scope query using the configured embedding provider.
 3. `ChunkVectorRepository` performs pgvector cosine-distance search. SQL restricts
    results to non-deleted chunks in `READY` documents whose `min_role_required`
    does not exceed the caller's role.
@@ -216,12 +219,15 @@ marks the document `DELETED`.
 - `folder`: name, parent folder (self-reference, nullable = root), minimum retrieval
   role, creator, and soft-delete flag.
 - `document_meta`: filename, uploader, optional folder, minimum retrieval role, and
-  ingestion status.
+  ingestion status and primary category.
+- `category` and `document_category`: seeded taxonomy, classification source and
+  confidence, including manual assignments and low-confidence review.
 - `document_chunk`: chunk content, order, minimum role, audit timestamps, and soft-delete flag.
-- `chunk_embedding`: one pgvector embedding per chunk.
+- `chunk_embedding`: one pgvector embedding per chunk, indexed with HNSW.
 
-The schema is initialized by `schema.sql`; Hibernate uses `ddl-auto: validate` and
-does not make schema changes.
+The schema is managed by Flyway migrations; Hibernate uses `ddl-auto: validate` and
+does not make schema changes. Add a new `V<n>__description.sql` migration for each
+schema change rather than editing a migration that has already run.
 
 ## API entry points
 
@@ -254,9 +260,9 @@ does not make schema changes.
 - Document/folder permissions use a single minimum-role threshold, not per-user or
   per-team ACLs.
 - The RAG implementation uses a fixed top-K and one chat provider configuration.
-- `schema.sql` is for initial setup. Treat schema changes to an existing named
-  database volume as migrations; changing the SQL file alone does not update an
-  already-created schema.
+- Flyway baselines an existing non-empty database at version 0, then applies
+  `V1__initial_schema.sql` idempotently. New schema changes must use a later
+  migration; do not edit an applied migration.
 
 ## CI/CD
 

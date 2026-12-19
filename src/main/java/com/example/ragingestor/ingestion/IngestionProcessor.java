@@ -2,6 +2,7 @@ package com.example.ragingestor.ingestion;
 
 import com.example.ragingestor.domain.DocumentMeta;
 import com.example.ragingestor.domain.IngestionJob;
+import com.example.ragingestor.domain.CategoryClassificationService;
 import com.example.ragingestor.ingestion.AsyncIngestionService.IngestionInput;
 import com.example.ragingestor.rag.EmbeddingProvider;
 import com.example.ragingestor.rag.EmbeddingCache;
@@ -30,6 +31,7 @@ public class IngestionProcessor {
     private final EmbeddingCache embeddingCache;
     private final DocumentIngestionEventPublisher eventPublisher;
     private final EdifyMetrics metrics;
+    private final CategoryClassificationService categoryClassificationService;
 
     public IngestionProcessor(AsyncIngestionService ingestionService,
                               DocumentIngestionService documentIngestionService,
@@ -39,7 +41,8 @@ public class IngestionProcessor {
                               EmbeddingProvider embeddingProvider,
                               EmbeddingCache embeddingCache,
                               DocumentIngestionEventPublisher eventPublisher,
-                              EdifyMetrics metrics) {
+                              EdifyMetrics metrics,
+                              CategoryClassificationService categoryClassificationService) {
         this.ingestionService = ingestionService;
         this.documentIngestionService = documentIngestionService;
         this.objectStorageService = objectStorageService;
@@ -49,6 +52,7 @@ public class IngestionProcessor {
         this.embeddingCache = embeddingCache;
         this.eventPublisher = eventPublisher;
         this.metrics = metrics;
+        this.categoryClassificationService = categoryClassificationService;
     }
 
     public void process(DocumentIngestionEvent event) {
@@ -92,6 +96,9 @@ public class IngestionProcessor {
         setStage(input, IngestionJob.JobStatus.PARSING, DocumentMeta.IngestionStatus.PARSING);
         byte[] original = objectStorageService.get(input.storageKey());
         String content = contentExtractor.extract(input.filename(), original);
+
+        setStage(input, IngestionJob.JobStatus.CLASSIFYING, DocumentMeta.IngestionStatus.CLASSIFYING);
+        categoryClassificationService.classify(input.documentId(), input.filename(), content);
 
         setStage(input, IngestionJob.JobStatus.CHUNKING, DocumentMeta.IngestionStatus.CHUNKING);
         List<String> chunks = chunkingService.chunk(content);

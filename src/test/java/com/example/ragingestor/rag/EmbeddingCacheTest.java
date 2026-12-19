@@ -50,6 +50,21 @@ class EmbeddingCacheTest {
         verify(values).set(anyString(), eq("[0.1,0.2]"), eq(Duration.ofHours(1)));
     }
 
+    @Test
+    void cachesQueryEmbeddingsSeparatelyFromDocumentEmbeddings() {
+        when(redis.opsForValue()).thenReturn(values);
+        when(values.get(anyString())).thenReturn(null);
+        EmbeddingProvider provider = provider();
+        when(provider.embedQuery("policy text")).thenReturn(new float[]{0.3f, 0.4f});
+
+        float[] vector = cache.embedQuery(provider, "policy text");
+
+        assertArrayEquals(new float[]{0.3f, 0.4f}, vector);
+        verify(provider).embedQuery("policy text");
+        verify(values).set(org.mockito.ArgumentMatchers.argThat(key -> key.contains("test-model:query")),
+                eq("[0.3,0.4]"), eq(Duration.ofHours(1)));
+    }
+
     private static EmbeddingProvider provider() {
         EmbeddingProvider provider = mock(EmbeddingProvider.class);
         when(provider.modelId()).thenReturn("test-model");

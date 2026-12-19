@@ -33,11 +33,12 @@ class WeightedHybridRerankerTest {
     private static ScoredChunk chunk(double score) {
         UUID id = UUID.randomUUID();
         return new ScoredChunk(id, UUID.randomUUID(), UUID.randomUUID(), "policy.txt", "example",
-                Role.READ, score, null, null);
+                Role.READ, score, null, null, null);
     }
 
     private static ScoredChunk withScore(ScoredChunk chunk, double score) {
         return new ScoredChunk(chunk.chunkId(), chunk.documentId(), chunk.documentVersionId(),
-                chunk.documentName(), chunk.content(), chunk.minRoleRequired(), score, chunk.page(), chunk.section());
+                chunk.documentName(), chunk.content(), chunk.minRoleRequired(), score,
+                chunk.categorySlug(), chunk.page(), chunk.section());
     }
 }

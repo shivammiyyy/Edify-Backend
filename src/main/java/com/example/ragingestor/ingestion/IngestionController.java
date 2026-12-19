@@ -73,16 +73,18 @@ public class IngestionController {
     public record CreateRequest(@NotBlank String filename, @NotBlank String content, Role minRoleRequired,
                                 UUID folderId, @Size(max = 120) String department,
                                 @Size(max = 80) String documentType,
-                                @Size(max = 10) List<@Pattern(regexp = "[A-Za-z0-9 _-]{1,64}") String> tags) {}
+                                @Size(max = 10) List<@Pattern(regexp = "[A-Za-z0-9 _-]{1,64}") String> tags,
+                                UUID categoryId) {}
     public record UpdateRequest(@NotBlank String content) {}
     public record MoveRequest(UUID folderId) {}
     public record DocumentView(UUID id, String filename, Role minRoleRequired,
                                DocumentMeta.IngestionStatus status, java.time.Instant createdAt,
-                               java.time.Instant updatedAt, UUID folderId, UUID activeVersionId) {
+                               java.time.Instant updatedAt, UUID folderId, UUID activeVersionId, UUID categoryId,
+                               String documentType) {
         static DocumentView of(DocumentMeta document) {
             return new DocumentView(document.getId(), document.getFilename(), document.getMinRoleRequired(),
                     document.getStatus(), document.getCreatedAt(), document.getUpdatedAt(), document.getFolderId(),
-                    document.getActiveVersionId());
+                    document.getActiveVersionId(), document.getCategoryId(), document.getDocumentType());
         }
     }
     public record VersionView(UUID id, int versionNumber, String contentHash, String status,
@@ -109,7 +111,7 @@ public class IngestionController {
         rateLimitService.checkDocumentUpload(principal.getUserId());
         return submit(req.filename(), req.content().getBytes(java.nio.charset.StandardCharsets.UTF_8),
                 "text/plain", req.minRoleRequired(), req.folderId(), req.department(), req.documentType(),
-                req.tags(), principal);
+                req.tags(), req.categoryId(), principal);
     }
 
     @PostMapping(path = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -122,6 +124,7 @@ public class IngestionController {
                                                   @RequestParam(required = false) String department,
                                                   @RequestParam(required = false) String documentType,
                                                   @RequestParam(required = false) List<String> tags,
+                                                  @RequestParam(required = false) UUID categoryId,
                                                   @AuthenticationPrincipal AppPrincipal principal) {
         authorizationService.requireWriteFolder(folderId, principal.getRole());
         rateLimitService.checkDocumentUpload(principal.getUserId());
@@ -134,7 +137,7 @@ public class IngestionController {
         }
         try {
             return submit(filename, file.getBytes(), contentType(filename), minRoleRequired, folderId,
-                    department, documentType, tags, principal);
+                    department, documentType, tags, categoryId, principal);
         } catch (java.io.IOException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Could not read uploaded file", e);
         }
@@ -247,10 +250,11 @@ public class IngestionController {
 
     private ResponseEntity<SubmissionView> submit(String filename, byte[] original, String contentType,
                                                    Role minimumRole, UUID folderId, String department,
-                                                   String documentType, List<String> tags, AppPrincipal principal) {
+                                                   String documentType, List<String> tags, UUID categoryId,
+                                                   AppPrincipal principal) {
         AsyncIngestionService.Submission submission = asyncIngestionService.prepare(filename, original,
                 contentType, minimumRole, principal.getUserId(), folderId, department, documentType, tags,
-                MDC.get(CorrelationIdFilter.MDC_KEY));
+                MDC.get(CorrelationIdFilter.MDC_KEY), categoryId);
         return responseForSubmission(submission);
     }
 

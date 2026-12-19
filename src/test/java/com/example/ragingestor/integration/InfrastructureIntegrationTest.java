@@ -1,6 +1,9 @@
 package com.example.ragingestor.integration;
 
 import com.example.ragingestor.domain.ChunkVectorRepository;
+import com.example.ragingestor.domain.CategoryClassificationService;
+import com.example.ragingestor.domain.CategoryClassifier;
+import com.example.ragingestor.domain.CategoryLlmClassifier;
 import com.example.ragingestor.rag.RetrievalFilters;
 import com.example.ragingestor.security.Role;
 import io.lettuce.core.RedisClient;
@@ -16,10 +19,11 @@ import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.Test;
-import org.springframework.core.io.ClassPathResource;
+import org.junit.jupiter.api.BeforeAll;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationVersion;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.KafkaContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -28,16 +32,26 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 import java.time.Duration;
+import java.util.TimeZone;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @Testcontainers(disabledWithoutDocker = true)
 class InfrastructureIntegrationTest {
+
+    @BeforeAll
+    static void usePostgresCompatibleTimeZone() {
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+    }
 
     @Container
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(
@@ -105,8 +119,17 @@ class InfrastructureIntegrationTest {
     private void verifyPostgresRetrievalAuthorization() {
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-        new ResourceDatabasePopulator(new ClassPathResource("schema.sql")).execute(dataSource);
+        Flyway flyway = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration")
+                .load();
+        assertEquals(2, flyway.migrate().migrationsExecuted);
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        assertEquals(9, jdbc.queryForObject("select count(*) from category", Integer.class));
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from pg_indexes where indexname = 'idx_chunk_embedding_hnsw'",
+                Integer.class));
+        verifyExistingDatabaseBaseline();
         ChunkVectorRepository repository = new ChunkVectorRepository(jdbc);
 
         UUID ownerId = UUID.randomUUID();
@@ -131,11 +154,81 @@ class InfrastructureIntegrationTest {
         embedding[0] = 1f;
         repository.upsertEmbedding(chunkId, embedding);
 
+        CategoryLlmClassifier llmClassifier = mock(CategoryLlmClassifier.class);
+        when(llmClassifier.classify(anyString(), anyString())).thenReturn(Optional.empty());
+        CategoryClassificationService classifier = new CategoryClassificationService(
+                jdbc, new CategoryClassifier(), llmClassifier);
+        classifier.classify(documentId, "engineering-runbook.txt", "Use the deployment API and software architecture.");
+        UUID engineeringCategory = jdbc.queryForObject(
+                "select id from category where slug = 'engineering'", UUID.class);
+        assertEquals(engineeringCategory, jdbc.queryForObject(
+                "select category_id from document_meta where id = ?", UUID.class, documentId));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from document_category
+                where document_id = ? and category_id = ? and source = 'RULE' and confidence >= 0.6
+                """, Integer.class, documentId, engineeringCategory));
+
+        UUID legalCategory = jdbc.queryForObject("select id from category where slug = 'legal'", UUID.class);
+        jdbc.update("update document_meta set category_id = ? where id = ?", legalCategory, documentId);
+        jdbc.update("delete from document_category where document_id = ?", documentId);
+        jdbc.update("""
+                insert into document_category (document_id, category_id, confidence, source, is_primary)
+                values (?, ?, 1.0, 'MANUAL', true)
+                """, documentId, legalCategory);
+        classifier.classify(documentId, "security-incident.txt", "Security incident response and threat analysis.");
+        assertEquals(legalCategory, jdbc.queryForObject(
+                "select category_id from document_meta where id = ?", UUID.class, documentId));
+
+        UUID reviewDocumentId = UUID.randomUUID();
+        jdbc.update("""
+                insert into document_meta (id, filename, uploaded_by, min_role_required, status)
+                values (?, 'misc.txt', ?, 'READ', 'READY')
+                """, reviewDocumentId, ownerId);
+        classifier.classify(reviewDocumentId, "misc.txt", "An uncategorized note.");
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from document_category
+                where document_id = ? and source = 'RULE' and confidence < 0.6
+                """, Integer.class, reviewDocumentId));
+
         assertTrue(repository.vectorTopK(embedding, Role.READ, RetrievalFilters.empty(), 6).isEmpty());
         assertTrue(repository.keywordTopK("confidential operations", Role.READ,
                 RetrievalFilters.empty(), 6).isEmpty());
         assertEquals(1, repository.vectorTopK(embedding, Role.CUSTODIAN, RetrievalFilters.empty(), 6).size());
         assertEquals(1, repository.keywordTopK("confidential operations", Role.CUSTODIAN,
                 RetrievalFilters.empty(), 6).size());
+        assertEquals(1, repository.vectorTopK(embedding, Role.CUSTODIAN,
+                new RetrievalFilters(null, null, List.of(), null, legalCategory), 6).size());
+        assertTrue(repository.vectorTopK(embedding, Role.CUSTODIAN,
+                new RetrievalFilters(null, null, List.of(), null, engineeringCategory), 6).isEmpty());
+    }
+
+    private void verifyExistingDatabaseBaseline() {
+        JdbcTemplate adminJdbc = new JdbcTemplate(new DriverManagerDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+        adminJdbc.execute("create database phase0_existing");
+        String baseUrl = POSTGRES.getJdbcUrl();
+        String existingUrl = baseUrl.substring(0, baseUrl.lastIndexOf('/') + 1) + "phase0_existing";
+        DriverManagerDataSource existingDataSource = new DriverManagerDataSource(
+                existingUrl, POSTGRES.getUsername(), POSTGRES.getPassword());
+        Flyway.configure()
+                .dataSource(existingDataSource)
+                .locations("classpath:db/migration")
+                .load()
+                .migrate();
+        new JdbcTemplate(existingDataSource).execute("drop table flyway_schema_history");
+
+        Flyway existingFlyway = Flyway.configure()
+                .dataSource(existingDataSource)
+                .locations("classpath:db/migration")
+                .baselineOnMigrate(true)
+                .baselineVersion(MigrationVersion.fromVersion("0"))
+                .load();
+        assertEquals(2, existingFlyway.migrate().migrationsExecuted);
+        assertEquals("1", new JdbcTemplate(existingDataSource).queryForObject(
+                "select version from flyway_schema_history where success = true and version = '1'",
+                String.class));
+        assertEquals("2", new JdbcTemplate(existingDataSource).queryForObject(
+                "select version from flyway_schema_history where success = true and version = '2'",
+                String.class));
     }
 }

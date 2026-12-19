@@ -41,5 +41,5 @@ public class IngestionJob {
     private Instant startedAt;
     private Instant completedAt;
 
-    public enum JobStatus { UPLOADED, PARSING, CHUNKING, EMBEDDING, INDEXING, READY, FAILED }
+    public enum JobStatus { UPLOADED, PARSING, CLASSIFYING, CHUNKING, EMBEDDING, INDEXING, READY, FAILED }
 }

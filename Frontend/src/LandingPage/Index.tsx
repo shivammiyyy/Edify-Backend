@@ -8,7 +8,7 @@ interface LandingPageProps {
 
 export const Index = ({ onSignIn, loading = false }: LandingPageProps) => {
   return (
-    <div className="min-h-dvh bg-slate-50 text-slate-800">
+    <div className="min-h-dvh bg-canvas text-fg">
       <NavBar onSignIn={onSignIn} loading={loading} />
       <Hero onSignIn={onSignIn} loading={loading} />
     </div>

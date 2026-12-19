@@ -33,7 +33,8 @@ public class QueryController {
                                @Size(max = 120) String department,
                                @Size(max = 80) String documentType,
                                @Size(max = 10) List<@Pattern(regexp = "[A-Za-z0-9 _-]{1,64}") String> tags,
-                               UUID ownerId) {}
+                               UUID ownerId,
+                               UUID categoryId) {}
 
     @PostMapping
     @PreAuthorize("hasRole('READ')")
@@ -42,6 +43,7 @@ public class QueryController {
     public RagOrchestrator.RagAnswer query(@Valid @RequestBody QueryRequest request,
                                             @AuthenticationPrincipal AppPrincipal principal) {
         return ragOrchestrator.answer(request.question(), principal.getRole(),
-                new RetrievalFilters(request.department(), request.documentType(), request.tags(), request.ownerId()));
+                new RetrievalFilters(request.department(), request.documentType(), request.tags(), request.ownerId(),
+                        request.categoryId()));
     }
 }

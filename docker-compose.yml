@@ -1,34 +1,4 @@
 services:
-  postgres:
-    image: pgvector/pgvector:pg16
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: rag_ingestor
-      POSTGRES_USER: rag_app
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-rag_app_dev_password}
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U rag_app -d rag_ingestor"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
-  redis:
-    image: redis:7.4-alpine
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
   kafka:
     image: apache/kafka:4.0.0
     restart: unless-stopped
@@ -58,73 +28,41 @@ services:
       timeout: 10s
       retries: 20
 
-  minio:
-    image: bitnamilegacy/minio:2025.7.23-debian-12-r5
-    restart: unless-stopped
-    environment:
-      MINIO_ROOT_USER: ${OBJECT_STORAGE_ACCESS_KEY:-edify-local-access}
-      MINIO_ROOT_PASSWORD: ${OBJECT_STORAGE_SECRET_KEY:-edify-local-secret}
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - object_data:/bitnami/minio/data
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:9000/minio/health/live >/dev/null 2>&1"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
-  ollama:
-    image: ollama/ollama:0.40.0
-    restart: unless-stopped
-    volumes:
-      - ollama_data:/root/.ollama
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 20s
-
   backend:
     build:
       context: .
       dockerfile: Dockerfile.backend
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
       kafka:
         condition: service_healthy
-      minio:
-        condition: service_healthy
-      ollama:
-        condition: service_healthy
     environment:
-      DATABASE_URL: jdbc:postgresql://postgres:5432/rag_ingestor
-      DATABASE_USERNAME: rag_app
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-rag_app_dev_password}
+      POSTGRES_URL: "${POSTGRES_URL:?Set POSTGRES_URL in .env}"
+      POSTGRES_USERNAME: "${POSTGRES_USERNAME:?Set POSTGRES_USERNAME in .env}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
       SERVER_PORT: 8080
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-changeme}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-changeme}
       APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-admin@example.com}
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:8080}
       OAUTH_SUCCESS_URL: ${OAUTH_SUCCESS_URL:-http://localhost:8080/}
-      LLM_URL: ${DOCKER_LLM_URL:-http://ollama:11434/api/chat}
-      LLM_MODEL: ${LLM_MODEL:-qwen3:8b}
-      EMBEDDINGS_URL: ${DOCKER_EMBEDDINGS_URL:-http://ollama:11434/api/embeddings}
-      EMBEDDINGS_MODEL: ${EMBEDDINGS_MODEL:-qwen3-embedding:0.6b}
+      LLM_PROVIDER: ${LLM_PROVIDER:-${AI_PROVIDER:-gemini}}
+      LLM_URL: ${LLM_URL:-${GROQ_API_BASE_URL:-https://api.groq.com/openai/v1/chat/completions}}
+      LLM_MODEL: ${GROQ_LLM_MODEL:-${GEMINI_LLM_MODEL:-${LLM_MODEL:-gemini-2.5-flash}}}
+      GROQ_API_KEY: "${GROQ_API_KEY:-${API_KEY:-}}"
+      LLM_CONTEXT_WINDOW_TOKENS: ${LLM_CONTEXT_WINDOW_TOKENS:-131072}
+      LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-4096}
+      EMBEDDINGS_MODEL: ${GEMINI_EMBEDDINGS_MODEL:-${EMBEDDINGS_MODEL:-gemini-embedding-001}}
       EMBEDDINGS_DIMENSION: ${EMBEDDINGS_DIMENSION:-1024}
-      OBJECT_STORAGE_ENDPOINT: http://minio:9000
-      OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:-edify-local-access}
-      OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:-edify-local-secret}
-      OBJECT_STORAGE_BUCKET: ${OBJECT_STORAGE_BUCKET:-edify-documents}
+      EMBEDDINGS_PROVIDER: ${EMBEDDINGS_PROVIDER:-${AI_PROVIDER:-gemini}}
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_API_BASE_URL: ${GEMINI_API_BASE_URL:-https://generativelanguage.googleapis.com}
+      AWS_ACCESS_KEY: "${AWS_ACCESS_KEY:?Set AWS_ACCESS_KEY in .env}"
+      AWS_SECRET_KEY: "${AWS_SECRET_KEY:?Set AWS_SECRET_KEY in .env}"
+      AWS_BUCKET_NAME: "${AWS_BUCKET_NAME:?Set AWS_BUCKET_NAME in .env}"
+      AWS_REGION: "${AWS_REGION:?Set AWS_REGION in .env}"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      REDIS_URL: redis://redis:6379
-      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      UPSTASH_REDIS_URI: "${UPSTASH_REDIS_URI:?Set UPSTASH_REDIS_URI in .env}"
       LLM_API_KEY: ${LLM_API_KEY:-}
       EMBEDDINGS_API_KEY: ${EMBEDDINGS_API_KEY:-}
       LLM_TIMEOUT: ${LLM_TIMEOUT:-PT90S}
@@ -155,8 +93,4 @@ services:
       retries: 3
 
 volumes:
-  postgres_data:
-  redis_data:
   kafka_data:
-  object_data:
-  ollama_data:

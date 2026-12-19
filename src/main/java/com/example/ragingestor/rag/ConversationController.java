@@ -57,6 +57,7 @@ public class ConversationController {
                                 @Size(max = 80) String documentType,
                                 @Size(max = 10) List<@Pattern(regexp = "[A-Za-z0-9 _-]{1,64}") String> tags,
                                 UUID ownerId,
+                                UUID categoryId,
                                 UUID retryMessageId) {}
 
     @PostMapping
@@ -90,7 +91,7 @@ public class ConversationController {
                 : conversationService.requireRetryableUserMessage(conversationId, principal.getUserId(),
                         request.retryMessageId());
         RetrievalFilters filters = new RetrievalFilters(request.department(), request.documentType(),
-                request.tags(), request.ownerId());
+                request.tags(), request.ownerId(), request.categoryId());
         SseEmitter emitter = new SseEmitter(180_000L);
         String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
         sseTaskExecutor.execute(() -> streamResponse(emitter, conversationId, userMessageId, principal.getUserId(),

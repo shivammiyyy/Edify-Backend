@@ -9,11 +9,31 @@ export interface DocumentItem {
   id: string
   filename: string
   minRoleRequired: Role
-  status: 'PENDING' | 'UPLOADED' | 'PARSING' | 'CHUNKING' | 'EMBEDDING' | 'INDEXING' | 'READY' | 'FAILED' | 'DELETED'
+  status: 'PENDING' | 'UPLOADED' | 'PARSING' | 'CLASSIFYING' | 'CHUNKING' | 'EMBEDDING' | 'INDEXING' | 'READY' | 'FAILED' | 'DELETED'
   createdAt: string
   updatedAt: string | null
   folderId: string | null
   activeVersionId?: string | null
+  categoryId?: string | null
+  documentType?: string | null
+}
+
+export interface CategoryItem {
+  id: string
+  name: string
+  slug: string
+  description: string
+  color: string
+  documentCount: number
+}
+
+export interface CategoryReviewItem {
+  documentId: string
+  filename: string
+  categoryId: string
+  categoryName: string
+  confidence: number
+  createdAt: string
 }
 
 export interface DocumentVersion {
@@ -53,7 +73,7 @@ export interface IngestionJob {
   jobId: string
   documentId: string
   documentVersionId: string
-  status: 'UPLOADED' | 'PARSING' | 'CHUNKING' | 'EMBEDDING' | 'INDEXING' | 'READY' | 'FAILED'
+  status: 'UPLOADED' | 'PARSING' | 'CLASSIFYING' | 'CHUNKING' | 'EMBEDDING' | 'INDEXING' | 'READY' | 'FAILED'
   errorMessage: string | null
   createdAt: string
   startedAt: string | null
@@ -85,6 +105,7 @@ export interface RetrievalFilters {
   documentType?: string
   tags?: string[]
   ownerId?: string
+  categoryId?: string
 }
 
 export interface ConversationSummary {
@@ -263,14 +284,19 @@ export const api = {
   me: () => request<CurrentUser>('/api/me'),
   documents: () => request<DocumentItem[]>('/api/documents'),
   ingestionJob: (id: string) => request<IngestionJob>(`/api/ingestion-jobs/${encodeURIComponent(id)}`),
-  createDocument: (filename: string, content: string, minRoleRequired: Role, folderId?: string | null) =>
-    mutate<IngestionResult>('/api/documents', 'POST', { filename, content, minRoleRequired, folderId: folderId ?? null }),
-  uploadDocument: async (file: File, minRoleRequired: Role, folderId?: string | null) => {
+  createDocument: (filename: string, content: string, minRoleRequired: Role, folderId?: string | null,
+                   categoryId?: string | null) =>
+    mutate<IngestionResult>('/api/documents', 'POST', {
+      filename, content, minRoleRequired, folderId: folderId ?? null, categoryId: categoryId ?? null,
+    }),
+  uploadDocument: async (file: File, minRoleRequired: Role, folderId?: string | null,
+                         categoryId?: string | null) => {
     const csrf = await request<{ headerName: string; token: string }>('/api/csrf')
     const form = new FormData()
     form.append('file', file)
     form.append('minRoleRequired', minRoleRequired)
     if (folderId) form.append('folderId', folderId)
+    if (categoryId) form.append('categoryId', categoryId)
     const response = await fetch(`${apiBaseUrl}/api/documents/upload`, {
       method: 'POST',
       credentials: 'include',
@@ -297,6 +323,12 @@ export const api = {
     mutate<IngestionResult>(`/api/documents/${encodeURIComponent(id)}`, 'DELETE'),
   moveDocument: (id: string, folderId: string | null) =>
     mutate<DocumentItem>(`/api/documents/${encodeURIComponent(id)}/move`, 'PUT', { folderId }),
+  categories: () => request<CategoryItem[]>('/api/categories'),
+  updateCategory: (id: string, category: Pick<CategoryItem, 'name' | 'description' | 'color'>) =>
+    mutate<void>(`/api/categories/${encodeURIComponent(id)}`, 'PUT', category),
+  categoryReview: () => request<CategoryReviewItem[]>('/api/categories/review'),
+  assignCategory: (id: string, categoryId: string) =>
+    mutate<void>(`/api/categories/documents/${encodeURIComponent(id)}`, 'PUT', { categoryId }),
   folderContents: (folderId?: string | null) =>
     request<FolderContents>(`/api/folders/contents${folderId ? `?folderId=${encodeURIComponent(folderId)}` : ''}`),
   createFolder: (name: string, parentId: string | null, minRoleRequired: Role) =>

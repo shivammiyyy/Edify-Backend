@@ -44,6 +44,57 @@ alter table document_meta add column if not exists active_version_id uuid;
 alter table document_meta add column if not exists department varchar(120);
 alter table document_meta add column if not exists document_type varchar(80);
 alter table document_meta add column if not exists tags varchar(2048) not null default '';
+alter table document_meta add column if not exists category_id uuid;
+
+create table if not exists category (
+    id          uuid primary key default gen_random_uuid(),
+    name        varchar(80) not null unique,
+    slug        varchar(80) not null unique,
+    description varchar(255),
+    color       varchar(7),
+    created_at  timestamptz not null default now()
+);
+
+create table if not exists document_category (
+    document_id uuid not null references document_meta(id) on delete cascade,
+    category_id uuid not null references category(id) on delete cascade,
+    confidence  double precision,
+    source      varchar(20) not null default 'RULE',
+    is_primary  boolean not null default true,
+    created_at  timestamptz not null default now(),
+    primary key (document_id, category_id)
+);
+create index if not exists idx_document_category_category_id on document_category(category_id);
+create index if not exists idx_document_category_document_id on document_category(document_id);
+
+insert into category (name, slug, description, color) values
+    ('HR', 'hr', 'People, policy and workplace guidance', '#6C8CFF'),
+    ('Engineering', 'engineering', 'Technical specifications and engineering guidance', '#2F5BEA'),
+    ('Legal', 'legal', 'Contracts, compliance and legal guidance', '#B7791F'),
+    ('Finance', 'finance', 'Budgets, invoices and financial guidance', '#1F8A5B'),
+    ('IT', 'it', 'Infrastructure, support and device guidance', '#5B7FA3'),
+    ('Security', 'security', 'Security policies and incident guidance', '#D13B3B'),
+    ('Sales', 'sales', 'Sales playbooks, pipeline and proposals', '#7A63A6'),
+    ('Support', 'support', 'Customer support guides and procedures', '#3A7D78'),
+    ('General', 'general', 'Other workspace knowledge', '#6B6962')
+on conflict (slug) do update set
+    name = excluded.name,
+    description = excluded.description,
+    color = excluded.color;
+
+do $$
+begin
+    if not exists (
+        select 1
+        from pg_constraint
+        where conname = 'fk_document_meta_category'
+          and conrelid = 'document_meta'::regclass
+    ) then
+        alter table document_meta
+            add constraint fk_document_meta_category
+            foreign key (category_id) references category(id);
+    end if;
+end $$;
 
 create index if not exists idx_document_meta_folder_id on document_meta(folder_id);
 
@@ -100,8 +151,9 @@ create table if not exists chunk_embedding (
     chunk_id   uuid primary key references document_chunk(id) on delete cascade,
     embedding  vector(1024) not null
 );
-create index if not exists idx_chunk_embedding_ivfflat
-    on chunk_embedding using ivfflat (embedding vector_cosine_ops) with (lists = 100);
+-- HNSW remains useful while the index is small and does not need a trained list count.
+create index if not exists idx_chunk_embedding_hnsw
+    on chunk_embedding using hnsw (embedding vector_cosine_ops);
 
 create table if not exists conversation (
     id          uuid primary key default gen_random_uuid(),

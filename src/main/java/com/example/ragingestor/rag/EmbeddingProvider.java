@@ -6,4 +6,8 @@ public interface EmbeddingProvider {
     float[] embed(String text);
     List<float[]> embedBatch(List<String> texts);
     String modelId();
+
+    default float[] embedQuery(String text) {
+        return embed(text);
+    }
 }

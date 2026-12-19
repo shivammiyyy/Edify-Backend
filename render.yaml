@@ -9,13 +9,13 @@ services:
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
-      - key: DATABASE_URL
+      - key: POSTGRES_URL
         sync: false
-      - key: DATABASE_USERNAME
+      - key: POSTGRES_USERNAME
         sync: false
-      - key: DATABASE_PASSWORD
+      - key: POSTGRES_PASSWORD
         sync: false
-      - key: REDIS_URL
+      - key: UPSTASH_REDIS_URI
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
@@ -27,29 +27,29 @@ services:
         sync: false
       - key: OAUTH_SUCCESS_URL
         sync: false
-      - key: OBJECT_STORAGE_ENDPOINT
+      - key: AWS_ACCESS_KEY
         sync: false
-      - key: OBJECT_STORAGE_ACCESS_KEY
+      - key: AWS_SECRET_KEY
         sync: false
-      - key: OBJECT_STORAGE_SECRET_KEY
+      - key: AWS_BUCKET_NAME
         sync: false
-      - key: OBJECT_STORAGE_BUCKET
-        value: edify-documents
+      - key: AWS_REGION
+        sync: false
       - key: AI_PROVIDER
-        value: cloud
-      - key: LLM_URL
+        value: gemini
+      - key: GEMINI_API_KEY
         sync: false
-      - key: LLM_MODEL
+      - key: GEMINI_LLM_MODEL
         sync: false
-      - key: LLM_API_KEY
+      - key: GEMINI_EMBEDDINGS_MODEL
         sync: false
-      - key: EMBEDDINGS_URL
-        sync: false
-      - key: EMBEDDINGS_MODEL
-        sync: false
-      - key: EMBEDDINGS_API_KEY
-        sync: false
+      - key: GEMINI_API_BASE_URL
+        value: https://generativelanguage.googleapis.com
       - key: EMBEDDINGS_DIMENSION
         value: "1024"
+      - key: LLM_TIMEOUT
+        value: PT90S
+      - key: EMBEDDINGS_TIMEOUT
+        value: PT60S
       - key: KAFKA_ENABLED
         value: "false"

@@ -5,12 +5,12 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>edify</title>
-    <meta name="theme-color" content="#021F28" />
+    <meta name="theme-color" content="#FAFAF9" />
     <script>
       (function () {
-        var pref = localStorage.getItem("edify.theme.v2");
-        var light = pref === "light" || (pref === "system" && !matchMedia("(prefers-color-scheme: dark)").matches);
-        if (light) document.documentElement.classList.add("light");
+        var pref = localStorage.getItem("edify.theme.v2") || "system";
+        var dark = pref === "dark" || (pref === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        if (dark) document.documentElement.classList.add("dark");
       })();
     </script>
   </head>
