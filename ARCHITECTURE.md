@@ -108,7 +108,7 @@ The Docker entrypoint at `docker/initdb/00-pgvector.sql` enables pgvector when a
 new database volume is first initialized. Flyway applies versioned migrations from
 `src/main/resources/db/migration`; Hibernate validates the resulting schema.
 Database data persists in the named volume across normal container restarts.
-Original files live in an existing AWS S3 bucket configured through `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_BUCKET_NAME`, and `AWS_REGION`. The IAM credentials need `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` access to that bucket; the application does not create buckets.
+Original files live in an existing AWS S3 bucket configured through `EDIFY_S3_ACCESS_KEY_ID`, `EDIFY_S3_SECRET_ACCESS_KEY`, `EDIFY_S3_BUCKET`, and `EDIFY_S3_REGION`. The IAM credentials need `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` access to that bucket; the application does not create buckets.
 PostgreSQL stores their content hashes, storage keys, version metadata, and chunk
 references; extracted text is what gets chunked and embedded.
 
@@ -124,7 +124,7 @@ replay after a process restart. Important settings include:
 | `APP_ADMIN_EMAIL` | Verified Google email assigned the protected system ADMIN role |
 | `POSTGRES_URL`, `POSTGRES_USERNAME`, `POSTGRES_PASSWORD` | External PostgreSQL connection |
 | `UPSTASH_REDIS_URI` | External Upstash Redis connection URI |
-| `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_BUCKET_NAME`, `AWS_REGION` | AWS S3 object storage credentials and bucket |
+| `EDIFY_S3_ACCESS_KEY_ID`, `EDIFY_S3_SECRET_ACCESS_KEY`, `EDIFY_S3_BUCKET`, `EDIFY_S3_REGION` | AWS S3 object storage credentials and bucket |
 | `LLM_PROVIDER`, `EMBEDDINGS_PROVIDER` | Select Groq/Gemini independently; Ollama and OpenAI-compatible `cloud` are also available |
 | `GROQ_API_KEY`, `GROQ_LLM_MODEL`, `GROQ_API_BASE_URL` | Groq chat API configuration |
 | `LLM_CONTEXT_WINDOW_TOKENS`, `LLM_MAX_OUTPUT_TOKENS` | Groq model context (131072) and output limit (4096) |
@@ -132,8 +132,8 @@ replay after a process restart. Important settings include:
 | `GEMINI_API_BASE_URL`, `EMBEDDINGS_DIMENSION` | Gemini API base URL and embedding size (must match pgvector) |
 | `LLM_URL`, `LLM_API_KEY`, `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY` | Optional settings for Ollama or OpenAI-compatible provider modes |
 | `UPSTASH_REDIS_URI` | Upstash Redis URI (`rediss://`); `REDIS_URL` remains supported as a fallback |
-| `AWS_ACCESS_KEY`, `AWS_SECRET_KEY` | IAM credentials scoped to the document bucket |
-| `AWS_BUCKET_NAME`, `AWS_REGION` | Existing S3 bucket and its region |
+| `EDIFY_S3_ACCESS_KEY_ID`, `EDIFY_S3_SECRET_ACCESS_KEY` | IAM credentials scoped to the document bucket |
+| `EDIFY_S3_BUCKET`, `EDIFY_S3_REGION` | Existing S3 bucket and its region |
 | `EMBEDDING_CACHE_TTL` | Redis embedding cache lifetime |
 | `DOCUMENTS_PER_MINUTE`, `MESSAGES_PER_MINUTE` | Per-user request limits for expensive operations |
 | `KAFKA_ENABLED` | Use Kafka ingestion transport (`true` locally) or direct Vert.x dispatch (`false` for hosted fallback) |

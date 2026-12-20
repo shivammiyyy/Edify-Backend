@@ -42,7 +42,7 @@
 <br />
 
 > [!NOTE]
-> Original documents are stored in AWS S3. Configure `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_BUCKET_NAME`, and `AWS_REGION`.
+> Original documents are stored in AWS S3. Configure `EDIFY_S3_ACCESS_KEY_ID`, `EDIFY_S3_SECRET_ACCESS_KEY`, `EDIFY_S3_BUCKET`, and `EDIFY_S3_REGION`.
 
 ---
 
@@ -400,8 +400,8 @@ All of these have `localhost`-friendly defaults in `application.yml`; override v
 | `LLM_URL` / `LLM_MODEL` / `LLM_API_KEY` | Optional endpoint/model/key overrides for Ollama or OpenAI-compatible `cloud` | Provider-specific |
 | `EMBEDDINGS_URL` / `EMBEDDINGS_MODEL` / `EMBEDDINGS_API_KEY` | Optional embedding endpoint and model for Ollama or OpenAI-compatible `cloud` provider | Provider-specific |
 | `LLM_TIMEOUT` / `EMBEDDINGS_TIMEOUT` | Provider request timeouts | `PT90S` / `PT60S` |
-| `AWS_ACCESS_KEY` / `AWS_SECRET_KEY` | AWS IAM access key ID and secret access key with access to the document bucket | — |
-| `AWS_BUCKET_NAME` / `AWS_REGION` | Existing S3 bucket name and its AWS region | `edify-documents` / `us-east-1` |
+| `EDIFY_S3_ACCESS_KEY_ID` / `EDIFY_S3_SECRET_ACCESS_KEY` | AWS IAM access key ID and secret access key with access to the document bucket | — |
+| `EDIFY_S3_BUCKET` / `EDIFY_S3_REGION` | Existing S3 bucket name and its AWS region | `edify-documents` / `us-east-1` |
 | `KAFKA_BOOTSTRAP_SERVERS` | Kafka broker address | `localhost:29092` |
 | `UPSTASH_REDIS_URI` | Upstash Redis connection URI; use the `rediss://` URI from the Upstash console. `REDIS_URL` remains supported as a fallback. | Required |
 | `EMBEDDING_CACHE_TTL` | Redis embedding-cache lifetime | `PT168H` |
@@ -540,8 +540,8 @@ secrets (`sync: false`); set the following:
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth web client credentials |
 | `APP_ADMIN_EMAIL` | Verified Google account email for the system administrator |
 | `FRONTEND_ORIGIN`, `OAUTH_SUCCESS_URL` | Exact Vercel origin, e.g. `https://edify.vercel.app` and `https://edify.vercel.app/` |
-| `AWS_ACCESS_KEY`, `AWS_SECRET_KEY` | AWS IAM credentials restricted to the configured document bucket |
-| `AWS_BUCKET_NAME`, `AWS_REGION` | Existing S3 bucket name and its AWS region |
+| `EDIFY_S3_ACCESS_KEY_ID`, `EDIFY_S3_SECRET_ACCESS_KEY` | AWS IAM credentials restricted to the configured document bucket |
+| `EDIFY_S3_BUCKET`, `EDIFY_S3_REGION` | Existing S3 bucket name and its AWS region |
 | `GROQ_API_KEY`, `GROQ_LLM_MODEL` | Groq chat credentials and model |
 | `LLM_CONTEXT_WINDOW_TOKENS`, `LLM_MAX_OUTPUT_TOKENS` | Groq context window (`131072`) and output cap (`4096`) |
 | `GEMINI_API_KEY`, `GEMINI_EMBEDDINGS_MODEL` | Google AI Studio embedding credentials and model; embeddings configured for 1024 dimensions |
