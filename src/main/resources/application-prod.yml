@@ -32,10 +32,10 @@ app:
     origin: ${FRONTEND_ORIGIN}
   storage:
     aws:
-      access-key: ${AWS_ACCESS_KEY}
-      secret-key: ${AWS_SECRET_KEY}
-      region: ${AWS_REGION}
-      bucket: ${AWS_BUCKET_NAME}
+      access-key: ${EDIFY_S3_ACCESS_KEY_ID}
+      secret-key: ${EDIFY_S3_SECRET_ACCESS_KEY}
+      region: ${EDIFY_S3_REGION}
+      bucket: ${EDIFY_S3_BUCKET}
   kafka:
     enabled: ${KAFKA_ENABLED:false}
   ai:
