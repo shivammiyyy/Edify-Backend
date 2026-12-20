@@ -7,8 +7,8 @@ RUN npm run build
 
 FROM maven:3.9.9-eclipse-temurin-17 AS build
 WORKDIR /workspace
-COPY pom.xml .
-COPY src ./src
+COPY backend/pom.xml .
+COPY backend/src ./src
 COPY --from=frontend /workspace/Frontend/dist ./src/main/resources/static
 RUN mvn -B -DskipTests package
 

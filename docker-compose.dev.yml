@@ -3,7 +3,7 @@
 #
 # Usage:
 #   docker compose -f docker-compose.dev.yml up -d
-#   mvn spring-boot:run
+#   mvn -f backend/pom.xml spring-boot:run
 #   cd Frontend && npm run dev
 services:
   kafka:

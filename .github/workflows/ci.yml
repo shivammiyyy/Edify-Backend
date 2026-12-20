@@ -28,16 +28,17 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
+          cache-dependency-path: backend/pom.xml
 
       - name: Build and test
-        run: mvn -B -ntp verify
+        run: mvn -B -ntp -f backend/pom.xml verify
 
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: backend-surefire-reports
-          path: target/surefire-reports
+          path: backend/target/surefire-reports
           if-no-files-found: ignore
 
   frontend:
@@ -97,8 +98,8 @@ jobs:
       - name: Build backend image (no push)
         uses: docker/build-push-action@v6
         with:
-          context: .
-          file: ./Dockerfile.backend
+          context: ./backend
+          file: ./backend/Dockerfile.backend
           push: false
           tags: edify-backend:ci
           cache-from: type=gha,scope=ci-backend

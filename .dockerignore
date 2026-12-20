@@ -4,6 +4,7 @@
 .env.*
 !.env.example
 target
+backend/target
 Frontend/node_modules
 Frontend/dist
 *.log

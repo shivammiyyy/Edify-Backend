@@ -65,8 +65,10 @@ The application connects to external PostgreSQL/pgvector, Upstash Redis, and AWS
 `POSTGRES_*`, `UPSTASH_REDIS_URI`, and `AWS_*` environment variables. Production-like Compose also
 requires configured chat and embeddings endpoints/models; it does not provision AI models.
 
-`Dockerfile` builds the frontend into the Spring Boot image for the bundled app option.
-`Dockerfile.backend` builds a backend-only image, and `Frontend/Dockerfile` builds the
+The Spring Boot Maven project (including source, resources, migrations, tests, and
+backend-only Dockerfiles) lives in `backend/`. `Dockerfile` builds the frontend into
+the Spring Boot image for the bundled app option.
+`backend/Dockerfile.backend` builds a backend-only image, and `Frontend/Dockerfile` builds the
 static SPA into Nginx for the default stack. Both backend images run as an unprivileged
 UID and include a readiness-based health check.
 
@@ -106,7 +108,7 @@ requests require the CSRF token from `/api/csrf`, as in the rest of the applicat
 
 The Docker entrypoint at `docker/initdb/00-pgvector.sql` enables pgvector when a
 new database volume is first initialized. Flyway applies versioned migrations from
-`src/main/resources/db/migration`; Hibernate validates the resulting schema.
+`backend/src/main/resources/db/migration`; Hibernate validates the resulting schema.
 Database data persists in the named volume across normal container restarts.
 Original files live in an existing AWS S3 bucket configured through `EDIFY_S3_ACCESS_KEY_ID`, `EDIFY_S3_SECRET_ACCESS_KEY`, `EDIFY_S3_BUCKET`, and `EDIFY_S3_REGION`. The IAM credentials need `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` access to that bucket; the application does not create buckets.
 PostgreSQL stores their content hashes, storage keys, version metadata, and chunk

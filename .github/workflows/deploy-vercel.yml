@@ -1,26 +1,25 @@
-name: Deploy backend
+name: Deploy Vercel services
 
 on:
   push:
     branches: [main]
     paths:
-      - "src/**"
-      - "pom.xml"
-      - "Dockerfile.backend"
-      - "Dockerfile.vercel"
-      - ".github/workflows/deploy-backend.yml"
+      - "backend/**"
+      - "Frontend/**"
+      - "vercel.json"
+      - ".github/workflows/deploy-vercel.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-backend-${{ github.ref }}
+  group: deploy-vercel-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   deploy:
-    name: Trigger Vercel deployment
+    name: Verify and trigger Vercel deployment
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,9 +30,24 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
+          cache-dependency-path: backend/pom.xml
 
       - name: Test and package backend
-        run: mvn -B -ntp verify
+        run: mvn -B -ntp -f backend/pom.xml verify
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Verify frontend
+        working-directory: Frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run build
 
       - name: Trigger production deploy
         env:

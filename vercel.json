@@ -1,0 +1,68 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "edify-backend": {
+      "root": "backend",
+      "framework": "container",
+      "runtime": "container",
+      "entrypoint": "Dockerfile.vercel"
+    },
+    "frontend": {
+      "root": "Frontend",
+      "framework": "vite",
+      "installCommand": "npm ci",
+      "buildCommand": "npm run build",
+      "outputDirectory": "dist"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "edify-backend"
+      }
+    },
+    {
+      "source": "/oauth2/(.*)",
+      "destination": {
+        "service": "edify-backend"
+      }
+    },
+    {
+      "source": "/login/(.*)",
+      "destination": {
+        "service": "edify-backend"
+      }
+    },
+    {
+      "source": "/error(.*)",
+      "destination": {
+        "service": "edify-backend"
+      }
+    },
+    {
+      "source": "/actuator(.*)",
+      "destination": {
+        "service": "edify-backend"
+      }
+    },
+    {
+      "source": "/swagger-ui/(.*)",
+      "destination": {
+        "service": "edify-backend"
+      }
+    },
+    {
+      "source": "/v3/api-docs(.*)",
+      "destination": {
+        "service": "edify-backend"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "frontend"
+      }
+    }
+  ]
+}

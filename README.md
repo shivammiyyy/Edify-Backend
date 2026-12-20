@@ -169,7 +169,7 @@ $env:GOOGLE_CLIENT_ID     = "your-google-client-id"
 $env:GOOGLE_CLIENT_SECRET = "your-google-client-secret"
 $env:APP_ADMIN_EMAIL      = "you@example.com"
 $env:OAUTH_SUCCESS_URL    = "http://localhost:5173/"
-mvn spring-boot:run
+mvn -f backend/pom.xml spring-boot:run
 
 # Terminal 2 — frontend on :8080 with hot reload
 cd Frontend
@@ -337,7 +337,7 @@ identity, storage, database constraints, and retrieval filters.
 ## Project layout
 
 ```
-src/main/java/com/example/ragingestor/
+backend/src/main/java/com/example/ragingestor/
   config/       Security, CORS, OpenAPI, Vert.x, and SSE configuration
   domain/       JPA entities and PostgreSQL/pgvector repositories
   ingestion/    Document lifecycle, object storage, Kafka and Vert.x processing
@@ -346,12 +346,14 @@ src/main/java/com/example/ragingestor/
   security/     OAuth2/OIDC principals, authorization, roles, API error handling
 
 Frontend/       React + TypeScript + Vite workspace
+backend/        Spring Boot + Vert.x Maven project, resources, migrations, tests,
+                and backend-only Dockerfiles
 docker-compose.yml        Separate UI/API containers with Kafka;
                           PostgreSQL, Redis, and S3 are external
 docker-compose.dev.yml    Native hot-reload with a local Kafka broker
 docker-compose.prod.yml   Bundled UI/API and Kafka; external stores and AI endpoints
 Dockerfile                Bundled frontend/backend image
-Dockerfile.backend        Backend-only image
+backend/Dockerfile.backend Backend-only image
 Frontend/Dockerfile       Nginx-served SPA image
 .github/workflows/        CI, dependency scan, and GHCR publishing
 ```
@@ -497,7 +499,7 @@ Other document/folder routes: `PUT /api/documents/{id}` (replace text content, r
 Run the backend unit and Testcontainers integration tests:
 
 ```powershell
-mvn verify
+mvn -f backend/pom.xml verify
 ```
 
 The infrastructure integration test uses disposable PostgreSQL/pgvector, Redis, and
@@ -512,52 +514,73 @@ npm run build
 
 ## CI/CD
 
-- **`.github/workflows/ci.yml`** runs on every push/PR to `main`: `mvn verify` for the
+- **`.github/workflows/ci.yml`** runs on every push/PR to `main`: `mvn -f backend/pom.xml verify` for the
   backend (including Testcontainers), `npm run lint && npm run build` for the frontend,
   Trivy high/critical dependency scanning, and Docker builds for bundled, backend-only,
   and frontend images.
+- **`.github/workflows/deploy-vercel.yml`** verifies both apps and triggers the
+  Vercel production deployment when `backend/`, `Frontend/`, or `vercel.json` changes.
+  Configure `VERCEL_DEPLOY_HOOK_URL` as a GitHub Actions secret.
 - **`.github/workflows/docker-publish.yml`** publishes `ghcr.io/<owner>/edify-backend`
   and `ghcr.io/<owner>/edify-frontend` on pushes to `main`, version tags, and manual
   dispatch. The workflow uses the built-in `GITHUB_TOKEN`; no registry secret is needed.
 
 ## Cloud deployment
 
-The public frontend can be deployed from `Frontend/` to Vercel. Configure the build
-environment variable `VITE_API_BASE_URL` to the HTTPS Render backend origin, without a
-trailing slash (for example, `https://edify-backend.onrender.com`). `Frontend/vercel.json`
-contains the Vite build configuration.
+The root `vercel.json` defines one Vercel Services project:
 
-Deploy the backend with `render.yaml` or create a Render Docker web service using
-`Dockerfile.backend`. The blueprint marks credentials and service URLs as dashboard
-secrets (`sync: false`); set the following:
+- `edify-backend` builds the Spring application from `backend/` using
+  `backend/Dockerfile.vercel`.
+- `frontend` builds the Vite SPA from `Frontend/`.
+- The backend receives `/api/**`, `/oauth2/**`, `/login/**`, `/error*`, `/actuator*`,
+  `/swagger-ui/**`, and `/v3/api-docs*`; the frontend receives all other paths.
+
+The browser calls the backend over the same public origin. There are no server-side calls
+between the services, so no Vercel service binding is configured. Leave
+`VITE_API_BASE_URL` unset. Create one Vercel project connected to this repository with
+the repository root selected; configure the environment below for Production and set
+`PORT=8080`. Vercel Services and the Container runtime are Beta.
+
+For CI/CD, create a Vercel production Deploy Hook for `main` and add it as the GitHub
+Actions secret `VERCEL_DEPLOY_HOOK_URL`. The GitHub workflow verifies Maven tests and
+frontend lint/build before triggering that hook. Disable automatic Vercel Git deployments
+if you want GitHub Actions to be the only deployment trigger.
+
+Set Google OAuth's authorized JavaScript origin to `https://<app-domain>` and redirect
+URI to `https://<app-domain>/login/oauth2/code/google`. Set `FRONTEND_ORIGIN` to
+`https://<app-domain>` and `OAUTH_SUCCESS_URL` to `https://<app-domain>/`.
+
+Configure these production variables in Vercel:
 
 | Variable | Value |
 |---|---|
 | `SPRING_PROFILES_ACTIVE` | `prod` |
+| `PORT` | `8080` for the backend container |
 | `POSTGRES_URL` | Neon JDBC URL beginning `jdbc:postgresql://` |
 | `POSTGRES_USERNAME`, `POSTGRES_PASSWORD` | Neon credentials |
 | `UPSTASH_REDIS_URI` | Upstash TLS URI beginning `rediss://` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth web client credentials |
 | `APP_ADMIN_EMAIL` | Verified Google account email for the system administrator |
-| `FRONTEND_ORIGIN`, `OAUTH_SUCCESS_URL` | Exact Vercel origin, e.g. `https://edify.vercel.app` and `https://edify.vercel.app/` |
+| `FRONTEND_ORIGIN`, `OAUTH_SUCCESS_URL` | Exact app origin, e.g. `https://edify.vercel.app` and `https://edify.vercel.app/` |
 | `EDIFY_S3_ACCESS_KEY_ID`, `EDIFY_S3_SECRET_ACCESS_KEY` | AWS IAM credentials restricted to the configured document bucket |
 | `EDIFY_S3_BUCKET`, `EDIFY_S3_REGION` | Existing S3 bucket name and its AWS region |
 | `GROQ_API_KEY`, `GROQ_LLM_MODEL` | Groq chat credentials and model |
 | `LLM_CONTEXT_WINDOW_TOKENS`, `LLM_MAX_OUTPUT_TOKENS` | Groq context window (`131072`) and output cap (`4096`) |
 | `GEMINI_API_KEY`, `GEMINI_EMBEDDINGS_MODEL` | Google AI Studio embedding credentials and model; embeddings configured for 1024 dimensions |
 
-Add the Render callback URL `https://<render-service>.onrender.com/login/oauth2/code/google`
-to the Google OAuth client's authorized redirect URIs. Production sessions use secure,
-HTTP-only, cross-site cookies; CORS is restricted to the configured frontend origin.
+Production sessions use secure, HTTP-only cookies; CORS is restricted to the app origin.
 `KAFKA_ENABLED=false` (the default in `prod`) avoids requiring a hosted Kafka service:
 uploads are handed directly to the in-process Vert.x worker. Local Compose continues to
 use Kafka. This hosted fallback is asynchronous but does not provide Kafka durability or
 automatic replay after a backend restart; use a durable queue for workloads requiring it.
 
-The free Render web tier can sleep and has ephemeral local storage, so store documents in
-external object storage and expect cold starts. Never use Render's filesystem for
-permanent documents. Provision Neon, Upstash, object storage, Groq and Gemini API access, and OAuth
-secrets separately; no cloud resources or credentials are created by this repository.
+Vercel containers scale down when idle, while the app currently keeps HTTP sessions in
+memory; use shared session storage before relying on sessions across instances. Vercel's
+documented 4.5 MB request-body limit is also below the app's 10 MB upload limit, so use
+direct-to-S3 uploads or reduce the limit before production. Provision Neon, Upstash,
+object storage, Groq and Gemini API access, and OAuth secrets separately; no cloud
+resources or credentials are created by this repository. `render.yaml` remains available
+as an alternative backend deployment.
 The app does not yet implement tenant isolation.
 
 ## Health and metrics
@@ -565,7 +588,7 @@ The app does not yet implement tenant isolation.
 `GET /actuator/health` and Spring's liveness/readiness health probes return status only.
 The `info` and `metrics` endpoints require an authenticated `ADMIN` session; no metric
 endpoint exposes prompt text, document contents, user IDs, or other request-level labels.
-Run `mvn verify` to execute unit tests and the Testcontainers integration test for
+Run `mvn -f backend/pom.xml verify` to execute unit tests and the Testcontainers integration test for
 PostgreSQL/pgvector, Redis, and Kafka. The integration test is skipped automatically if
 Docker is unavailable.
 
