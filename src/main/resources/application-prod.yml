@@ -1,11 +1,11 @@
 spring:
   datasource:
-    url: ${DATABASE_URL}
-    username: ${DATABASE_USERNAME}
-    password: ${DATABASE_PASSWORD}
+    url: ${POSTGRES_URL}
+    username: ${POSTGRES_USERNAME}
+    password: ${POSTGRES_PASSWORD}
   data:
     redis:
-      url: ${REDIS_URL}
+      url: ${UPSTASH_REDIS_URI:${REDIS_URL}}
   security:
     oauth2:
       client:
@@ -31,22 +31,31 @@ app:
   frontend:
     origin: ${FRONTEND_ORIGIN}
   storage:
-    endpoint: ${OBJECT_STORAGE_ENDPOINT}
-    access-key: ${OBJECT_STORAGE_ACCESS_KEY}
-    secret-key: ${OBJECT_STORAGE_SECRET_KEY}
-    bucket: ${OBJECT_STORAGE_BUCKET:edify-documents}
+    aws:
+      access-key: ${AWS_ACCESS_KEY}
+      secret-key: ${AWS_SECRET_KEY}
+      region: ${AWS_REGION}
+      bucket: ${AWS_BUCKET_NAME}
   kafka:
     enabled: ${KAFKA_ENABLED:false}
   ai:
-    provider: ${AI_PROVIDER:cloud}
+    provider: ${AI_PROVIDER:gemini}
   llm:
-    url: ${LLM_URL}
-    model: ${LLM_MODEL}
-    api-key: ${LLM_API_KEY}
+    provider: ${LLM_PROVIDER:${AI_PROVIDER:gemini}}
+    url: ${LLM_URL:${GROQ_API_BASE_URL:https://api.groq.com/openai/v1/chat/completions}}
+    model: ${GROQ_LLM_MODEL:${GEMINI_LLM_MODEL:${LLM_MODEL:gemini-2.5-flash}}}
+    api-key: ${GROQ_API_KEY:${LLM_API_KEY:${API_KEY:}}}
     timeout: ${LLM_TIMEOUT:PT90S}
+    context-window-tokens: ${LLM_CONTEXT_WINDOW_TOKENS:131072}
+    max-output-tokens: ${LLM_MAX_OUTPUT_TOKENS:4096}
+    context-safety-tokens: ${LLM_CONTEXT_SAFETY_TOKENS:1024}
   embeddings:
-    url: ${EMBEDDINGS_URL}
-    model: ${EMBEDDINGS_MODEL}
-    api-key: ${EMBEDDINGS_API_KEY}
+    provider: ${EMBEDDINGS_PROVIDER:${AI_PROVIDER:gemini}}
+    url: ${EMBEDDINGS_URL:http://localhost:11434/api/embeddings}
+    model: ${GEMINI_EMBEDDINGS_MODEL:${EMBEDDINGS_MODEL:gemini-embedding-001}}
+    api-key: ${GEMINI_API_KEY:${EMBEDDINGS_API_KEY:}}
     timeout: ${EMBEDDINGS_TIMEOUT:PT60S}
     dimension: ${EMBEDDINGS_DIMENSION:1024}
+  gemini:
+    base-url: ${GEMINI_API_BASE_URL:https://generativelanguage.googleapis.com}
+    api-key: ${GEMINI_API_KEY:}

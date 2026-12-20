@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 @Service
-@ConditionalOnProperty(name = "app.ai.provider", havingValue = "ollama", matchIfMissing = true)
+@ConditionalOnProperty(name = "app.llm.provider", havingValue = "ollama", matchIfMissing = true)
 public class HttpLlmClient implements LlmClient {
 
     private final WebClient webClient;

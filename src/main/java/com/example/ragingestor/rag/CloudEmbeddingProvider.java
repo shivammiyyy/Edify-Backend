@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Service
-@ConditionalOnProperty(name = "app.ai.provider", havingValue = "cloud")
+@ConditionalOnProperty(name = "app.embeddings.provider", havingValue = "cloud")
 public class CloudEmbeddingProvider implements EmbeddingProvider {
 
     private final RestClient restClient;

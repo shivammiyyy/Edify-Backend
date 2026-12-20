@@ -173,6 +173,34 @@ class DocumentIngestionServiceTest {
         assertEquals(DocumentVersion.VersionStatus.READY, nextVersion.getStatus());
     }
 
+    @Test
+    void flushesChunkRowsBeforeWritingTheirEmbeddings() {
+        UUID documentId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        UUID actorId = UUID.randomUUID();
+        DocumentMeta document = new DocumentMeta();
+        document.setId(documentId);
+        DocumentVersion version = new DocumentVersion();
+        version.setId(versionId);
+        when(documents.findById(documentId)).thenReturn(Optional.of(document));
+        when(versions.findById(versionId)).thenReturn(Optional.of(version));
+        when(chunks.saveAllAndFlush(anyList())).thenAnswer(invocation -> {
+            @SuppressWarnings("unchecked")
+            List<DocumentChunk> saved = invocation.getArgument(0);
+            saved.forEach(chunk -> chunk.setId(UUID.randomUUID()));
+            return saved;
+        });
+
+        service.indexPreparedVersion(documentId, versionId, actorId,
+                List.of("first chunk", "second chunk"),
+                List.of(new float[]{0.1f, 0.2f}, new float[]{0.3f, 0.4f}));
+
+        var order = inOrder(chunks, vectors);
+        order.verify(chunks).saveAllAndFlush(anyList());
+        order.verify(vectors, times(2)).upsertEmbedding(any(UUID.class), any(float[].class));
+        verify(chunks, never()).save(any(DocumentChunk.class));
+    }
+
     private static String sha256(byte[] content) throws Exception {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
     }

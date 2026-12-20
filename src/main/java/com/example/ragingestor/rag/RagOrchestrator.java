@@ -7,7 +7,11 @@ import com.example.ragingestor.security.Role;
 import com.example.ragingestor.observability.EdifyMetrics;
 import com.example.ragingestor.observability.EdifyMetrics;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -31,17 +35,33 @@ public class RagOrchestrator {
     private final LlmProvider llmProvider;
     private final ObjectMapper objectMapper;
     private final EdifyMetrics metrics;
+    private final int inputTokenBudget;
 
+    @Autowired
     public RagOrchestrator(QueryIntentClassifier intentClassifier,
                             VectorSearchService vectorSearchService,
                             LlmProvider llmProvider,
                             ObjectMapper objectMapper,
-                            EdifyMetrics metrics) {
+                            EdifyMetrics metrics,
+                            @Value("${app.llm.context-window-tokens:131072}") int contextWindowTokens,
+                            @Value("${app.llm.max-output-tokens:4096}") int maxOutputTokens,
+                            @Value("${app.llm.context-safety-tokens:1024}") int contextSafetyTokens) {
+        if (contextWindowTokens < 1 || maxOutputTokens < 1 || contextSafetyTokens < 0
+                || contextWindowTokens <= maxOutputTokens + contextSafetyTokens) {
+            throw new IllegalArgumentException("LLM context window must leave room for prompt and output tokens");
+        }
         this.intentClassifier = intentClassifier;
         this.vectorSearchService = vectorSearchService;
         this.llmProvider = llmProvider;
         this.objectMapper = objectMapper;
         this.metrics = metrics;
+        this.inputTokenBudget = contextWindowTokens - maxOutputTokens - contextSafetyTokens;
+    }
+
+    public RagOrchestrator(QueryIntentClassifier intentClassifier, VectorSearchService vectorSearchService,
+                           LlmProvider llmProvider, ObjectMapper objectMapper, EdifyMetrics metrics) {
+        this(intentClassifier, vectorSearchService, llmProvider, objectMapper, metrics,
+                131072, 4096, 1024);
     }
 
     public record SourceCitation(UUID documentId, String documentName, UUID documentVersionId, UUID chunkId,
@@ -56,9 +76,10 @@ public class RagOrchestrator {
     private RagAnswer answerUnmeasured(String userQuery, Role callerRole, RetrievalFilters filters) {
         PreparedAnswer prepared = prepare(userQuery, callerRole, filters);
         if (prepared.fixedAnswer() != null) return prepared.fixedAnswer();
+        PromptContext prompt = fitContext(userQuery, List.of(), prepared.chunks());
         String answer = metrics.time("edify.llm.duration", () -> llmProvider.complete(ANSWER_SYSTEM_PROMPT,
-                userPrompt(userQuery, List.of(), prepared.chunks())));
-        return buildAnswer(answer, prepared.intent(), prepared.chunks());
+                prompt.userPrompt()));
+        return buildAnswer(answer, prepared.intent(), prompt.chunks());
     }
 
     public RagAnswer streamAnswer(String userQuery, Role callerRole, RetrievalFilters filters,
@@ -79,27 +100,63 @@ public class RagOrchestrator {
             return prepared.fixedAnswer();
         }
 
-        List<SourceCitation> sources = prepared.chunks().stream().map(RagOrchestrator::citation).toList();
+        PromptContext prompt = fitContext(userQuery, history, prepared.chunks());
+        List<SourceCitation> sources = prompt.chunks().stream().map(RagOrchestrator::citation).toList();
         sources.forEach(sourceConsumer);
-        if (prepared.chunks().isEmpty()) {
+        if (prompt.chunks().isEmpty()) {
             String answer = "I couldn't find anything in the documents you have access to that answers this.";
             tokenConsumer.accept(answer);
-            return buildAnswer(answer, prepared.intent(), prepared.chunks());
+            return buildAnswer(answer, prepared.intent(), prompt.chunks());
         }
         StringBuilder answer = new StringBuilder();
         statusConsumer.accept("generating");
         metrics.time("edify.llm.duration", () -> llmProvider.stream(ANSWER_SYSTEM_PROMPT,
-                userPrompt(userQuery, history, prepared.chunks()), token -> {
+                prompt.userPrompt(), token -> {
                     answer.append(token);
                     tokenConsumer.accept(token);
                 }));
-        return buildAnswer(answer.toString(), prepared.intent(), prepared.chunks());
+        return buildAnswer(answer.toString(), prepared.intent(), prompt.chunks());
     }
 
     public record ConversationTurn(String role, String content) {}
 
     private record PreparedAnswer(QueryIntentClassifier.IntentResult intent, List<ScoredChunk> chunks,
                                   RagAnswer fixedAnswer) {}
+    private record PromptContext(List<ScoredChunk> chunks, String userPrompt) {}
+
+    private PromptContext fitContext(String userQuery, List<ConversationTurn> history, List<ScoredChunk> chunks) {
+        List<ConversationTurn> retainedHistory = new ArrayList<>(history);
+        List<ScoredChunk> retainedChunks = new ArrayList<>(chunks);
+        String prompt = userPrompt(userQuery, retainedHistory, retainedChunks);
+        while (estimatedTokens(ANSWER_SYSTEM_PROMPT + prompt) > inputTokenBudget) {
+            if (!retainedHistory.isEmpty()) {
+                retainedHistory.remove(0);
+            } else if (retainedChunks.size() > 1) {
+                retainedChunks.remove(retainedChunks.size() - 1);
+            } else if (!retainedChunks.isEmpty()) {
+                ScoredChunk chunk = retainedChunks.get(0);
+                int excessBytes = Math.toIntExact(Math.min(Integer.MAX_VALUE,
+                        (estimatedTokens(ANSWER_SYSTEM_PROMPT + prompt) - inputTokenBudget) * 2));
+                int shortenedLength = Math.max(0, chunk.content().length() - excessBytes - 128);
+                if (shortenedLength >= chunk.content().length()) {
+                    throw new IllegalStateException("RAG prompt exceeds configured LLM context window");
+                }
+                retainedChunks.set(0, new ScoredChunk(chunk.chunkId(), chunk.documentId(),
+                        chunk.documentVersionId(), chunk.documentName(),
+                        chunk.content().substring(0, shortenedLength), chunk.minRoleRequired(), chunk.score(),
+                        chunk.categorySlug(), chunk.page(), chunk.section()));
+            } else {
+                throw new IllegalStateException("RAG prompt exceeds configured LLM context window");
+            }
+            prompt = userPrompt(userQuery, retainedHistory, retainedChunks);
+        }
+        return new PromptContext(List.copyOf(retainedChunks), prompt);
+    }
+
+    private static long estimatedTokens(String prompt) {
+        int utf8Bytes = prompt.getBytes(StandardCharsets.UTF_8).length;
+        return (utf8Bytes + 1L) / 2L;
+    }
 
     private PreparedAnswer prepare(String userQuery, Role callerRole, RetrievalFilters filters) {
         QueryIntentClassifier.IntentResult intent = intentClassifier.classify(userQuery);

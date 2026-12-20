@@ -4,7 +4,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-public record RetrievalFilters(String department, String documentType, List<String> tags, UUID ownerId) {
+public record RetrievalFilters(String department, String documentType, List<String> tags, UUID ownerId,
+                               UUID categoryId) {
 
     private static final Pattern SAFE_TAG = Pattern.compile("[a-zA-Z0-9 _-]{1,64}");
 
@@ -18,8 +19,12 @@ public record RetrievalFilters(String department, String documentType, List<Stri
         }
     }
 
+    public RetrievalFilters(String department, String documentType, List<String> tags, UUID ownerId) {
+        this(department, documentType, tags, ownerId, null);
+    }
+
     public static RetrievalFilters empty() {
-        return new RetrievalFilters(null, null, List.of(), null);
+        return new RetrievalFilters(null, null, List.of(), null, null);
     }
 
     private static String clean(String value) {

@@ -40,6 +40,8 @@ public class SecurityConfig {
         this.oauthSuccessUrl = oauthSuccessUrl;
     }
 
+    //the api should be like (api/vertical/**) ("api/folder/**") ("api/documents/**") ("api/admin/**")
+    //vertical have operations such as create New User, Create new document, update document, delete document, create new folder, update folder, delete folder, create new ingestion job, update ingestion job, delete ingestion job, query documents, query folders, query ingestion jobs, query conversations
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
         ApiSecurityErrorHandler securityErrorHandler = new ApiSecurityErrorHandler(objectMapper);

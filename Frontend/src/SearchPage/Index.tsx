@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { ArrowUp, BookOpen, LoaderCircle, Menu, RotateCcw, Sparkles } from "lucide-react"
+import { ArrowUp, BookOpen, LoaderCircle, RotateCcw, X } from "lucide-react"
+import { useLocation, useNavigate } from "react-router-dom"
 import {
   api,
   type ConversationDetail,
   type ConversationSummary,
+  type CategoryItem,
   type CurrentUser,
   type RagAnswer,
   type SourceCitation,
@@ -11,9 +13,11 @@ import {
 import DocumentPage from "../DocumentPage/Index"
 import UserAdminPage from "../UserAdminPage"
 import DashboardPage from "../DashboardPage"
-import SettingsPage, { type ThemePreference } from "../SettingsPage"
-import SideBar, { type WorkspaceView } from "./components/SideBar"
+import SettingsPage from "../SettingsPage"
+import type { WorkspaceView } from "./components/SideBar"
 import MarkdownAnswer from "./components/MarkdownAnswer"
+import AppShell from "../components/layout/AppShell"
+import { useTheme } from "../app/providers/useTheme"
 
 interface Message {
   id: string
@@ -34,37 +38,68 @@ interface WorkspaceProps {
 }
 
 const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { theme, setTheme } = useTheme()
   const [view, setView] = useState<WorkspaceView>("dashboard")
   const [question, setQuestion] = useState("")
   const [messages, setMessages] = useState<Message[]>([])
+  const [categories, setCategories] = useState<CategoryItem[]>([])
+  const [categoryId, setCategoryId] = useState("")
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [conversationId, setConversationId] = useState<string | null>(null)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("edify.sidebar-collapsed") === "true")
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
-  const [theme, setTheme] = useState<ThemePreference>(() => {
-    const preference = localStorage.getItem("edify.theme")
-    return preference === "light" || preference === "dark" ? preference : "system"
-  })
   const [requestError, setRequestError] = useState("")
+  const [selectedSource, setSelectedSource] = useState<SourceCitation | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const nextId = useRef(0)
 
   useEffect(() => {
-    localStorage.setItem("edify.theme", theme)
-    const media = window.matchMedia("(prefers-color-scheme: dark)")
-    const updateTheme = () => {
-      const dark = theme === "dark" || (theme === "system" && media.matches)
-      document.documentElement.classList.toggle("dark", dark)
-      document.documentElement.style.colorScheme = dark ? "dark" : "light"
+    const path = location.pathname.replace(/\/+$/, "") || "/"
+    const conversationMatch = path.match(/^\/app\/assistant\/([^/]+)$/)
+    const validPath = path === "/app"
+      || path === "/app/assistant"
+      || Boolean(conversationMatch)
+      || /^\/app\/knowledge(?:\/[^/]+)?$/.test(path)
+      || path === "/app/access"
+      || path === "/app/settings"
+
+    if (!validPath) {
+      navigate("/app", { replace: true })
+      return
     }
-    updateTheme()
-    media.addEventListener("change", updateTheme)
-    return () => media.removeEventListener("change", updateTheme)
-  }, [theme])
+    if (path.startsWith("/app/assistant")) setView("chat")
+    else if (path.startsWith("/app/knowledge")) setView("documents")
+    else if (path === "/app/access") {
+      if (user.role !== "ADMIN" && user.role !== "CUSTODIAN") {
+        navigate("/app", { replace: true })
+        return
+      }
+      setView("users")
+    } else if (path === "/app/settings") setView("settings")
+    else setView("dashboard")
+
+    if (!conversationMatch && path === "/app/assistant") {
+      setConversationId(null)
+      setMessages([])
+    }
+  }, [location.pathname, navigate, user.role])
 
   useEffect(() => {
-    localStorage.setItem("edify.sidebar-collapsed", String(sidebarCollapsed))
-  }, [sidebarCollapsed])
+    const conversationMatch = location.pathname.replace(/\/+$/, "").match(/^\/app\/assistant\/([^/]+)$/)
+    const requestedId = conversationMatch?.[1]
+    if (!requestedId || requestedId === conversationId) return
+
+    let active = true
+    api.conversation(requestedId).then((detail) => {
+      if (!active) return
+      setConversationId(requestedId)
+      setMessages(toMessages(detail))
+      setRequestError("")
+    }).catch((cause: unknown) => {
+      if (active) setRequestError(cause instanceof Error ? cause.message : "Could not load this conversation.")
+    })
+    return () => { active = false }
+  }, [location.pathname, conversationId])
 
   useEffect(() => {
     void api.conversations().then((items) => {
@@ -72,6 +107,10 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
     }).catch((error: unknown) => {
       setRequestError(error instanceof Error ? error.message : "Could not load conversations.")
     })
+  }, [])
+
+  useEffect(() => {
+    void api.categories().then(setCategories).catch(() => setCategories([]))
   }, [])
 
   useEffect(() => {
@@ -90,7 +129,8 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
         setConversationId(created.id)
         setConversations((current) => [created, ...current])
       }
-      await api.streamConversationMessage(targetConversationId, text, {}, (event) => {
+      await api.streamConversationMessage(targetConversationId, text,
+        categoryId ? { categoryId } : {}, (event) => {
         setMessages((current) => current.map((message) => {
           if (message.id !== id) return message
           if (event.type === "token") {
@@ -144,71 +184,50 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
   const startNewConversation = () => {
     setConversationId(null)
     setMessages([])
+    setSelectedSource(null)
     setRequestError("")
     setView("chat")
+    navigate("/app/assistant")
   }
 
-  const selectConversation = async (id: string) => {
-    try {
-      const detail = await api.conversation(id)
-      setConversationId(id)
-      setMessages(toMessages(detail))
-      setView("chat")
-    } catch (error) {
-      setRequestError(error instanceof Error ? error.message : "Could not load this conversation.")
-    }
+  const selectConversation = (id: string) => {
+    setSelectedSource(null)
+    navigate(`/app/assistant/${encodeURIComponent(id)}`)
   }
 
   const askFromDashboard = (prompt: string) => {
+    setSelectedSource(null)
     setView("chat")
     setQuestion(prompt)
+    navigate("/app/assistant")
   }
 
   const titles: Record<WorkspaceView, { title: string; subtitle: string }> = {
     dashboard: { title: "Overview", subtitle: "Your knowledge workspace at a glance" },
-    chat: { title: "AI assistant", subtitle: "Answers grounded in documents you can access" },
+    chat: { title: "Assistant", subtitle: "Answers grounded in documents you can access" },
     documents: { title: "Knowledge", subtitle: "Documents, folders, and source management" },
     users: { title: "Access management", subtitle: "Workspace roles and permissions" },
     settings: { title: "Settings", subtitle: "Profile, appearance, and AI preferences" },
   }
 
   return (
-    <div className="flex h-dvh min-h-[560px] overflow-hidden bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <SideBar
+    <AppShell
         user={user}
         view={view}
+        title={titles[view].title}
+        subtitle={titles[view].subtitle}
         conversations={conversations}
         activeConversationId={conversationId}
-        collapsed={sidebarCollapsed}
-        mobileOpen={mobileSidebarOpen}
         onNavigate={setView}
-        onToggleCollapsed={() => setSidebarCollapsed((current) => !current)}
-        onCloseMobile={() => setMobileSidebarOpen(false)}
-        onNewConversation={() => { startNewConversation(); setMobileSidebarOpen(false) }}
-        onSelectConversation={(id) => { void selectConversation(id) }}
+        onNewConversation={startNewConversation}
+        onSelectConversation={selectConversation}
         onLogout={onLogout}
         loggingOut={loggingOut}
-      />
-
-      <main className="flex min-w-0 flex-1 flex-col bg-white dark:bg-slate-950">
-        <header className="flex min-h-16 items-center gap-3 border-b border-slate-100 px-4 md:px-7 dark:border-slate-800">
-          <button type="button" onClick={() => setMobileSidebarOpen(true)} aria-label="Open navigation"
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-slate-800">
-            <Menu size={19} />
-          </button>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{titles[view].title}</p>
-            <p className="hidden truncate text-xs text-slate-500 sm:block dark:text-slate-400">{titles[view].subtitle}</p>
-          </div>
-          {view === "chat" && (
-            <div className="hidden items-center gap-2 rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 sm:flex dark:bg-indigo-950 dark:text-indigo-300">
-              <Sparkles size={14} /> Private knowledge search
-            </div>
-          )}
-        </header>
+    >
         {view === "dashboard" ? (
           <DashboardPage user={user} conversationCount={conversations.length} onAsk={askFromDashboard}
-            onOpenDocuments={() => setView("documents")} />
+            onOpenDocuments={() => navigate("/app/knowledge")}
+            onOpenAccess={() => navigate("/app/access")} />
         ) : view === "documents" ? (
           <DocumentPage user={user} />
         ) : view === "users" ? (
@@ -217,15 +236,15 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
           <SettingsPage user={user} theme={theme} onThemeChange={setTheme} />
         ) : (
           <>
-            <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-8 md:px-10">
+            <div ref={scrollRef} className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 py-8 md:px-10">
               <div className="mx-auto flex max-w-3xl flex-col gap-7">
                 {messages.length === 0 ? (
                   <div className="flex min-h-[55vh] flex-col items-center justify-center text-center">
-                    <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+                    <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-lg border border-accent/35 bg-accent-soft/45 text-accent shadow-lg ">
                       <BookOpen size={25} />
                     </div>
                     <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">How can I help?</h1>
-                    <p className="mt-3 max-w-lg text-sm leading-6 text-slate-500 md:text-base">
+                    <p className="mt-3 max-w-lg text-sm leading-6 text-muted md:text-base">
                       Ask a question about your knowledge base. Answers are generated from documents
                       you have permission to access.
                     </p>
@@ -238,7 +257,7 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
                           key={suggestion}
                           type="button"
                           onClick={() => setQuestion(suggestion)}
-                          className="rounded-xl border border-slate-200 p-4 text-left text-sm text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+                            className="rounded-md border border-line/75 bg-subtle/35 p-4 text-left text-sm text-muted transition hover:-translate-y-0.5 hover:border-accent hover:bg-accent-soft/35"
                         >
                           {suggestion}
                         </button>
@@ -247,7 +266,7 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
                   </div>
                 ) : messages.map((message) => (
                   <article key={message.id} className="space-y-4">
-                    <div className="ml-auto max-w-[90%] rounded-2xl rounded-br-sm bg-slate-100 px-4 py-3 text-sm leading-6 md:max-w-[80%]">
+                    <div className="ml-auto max-w-[90%] rounded-lg rounded-br-sm border border-line/60 bg-subtle text-fg px-4 py-3 text-sm leading-6 shadow-sm md:max-w-[80%]">
                       {message.question}
                     </div>
                     <div className="max-w-[95%] text-sm leading-7 md:max-w-[90%]">
@@ -255,23 +274,23 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
                         message.streamedAnswer ? (
                           <div>
                             <MarkdownAnswer content={message.streamedAnswer} />
-                            <span className="ml-2 inline-flex items-center gap-1 text-xs text-slate-400">
+                            <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted">
                               <LoaderCircle size={13} className="animate-spin" />
                               {message.status === "generating" ? "Writing…" : "Searching…"}
                             </span>
-                            <SourceCards sources={message.streamedSources ?? []} />
+                            <SourceCards sources={message.streamedSources ?? []} onSelect={setSelectedSource} />
                           </div>
                         ) : (
-                          <div className="flex items-center gap-2 text-slate-500" role="status">
+                          <div className="flex items-center gap-2 text-muted" role="status">
                             <LoaderCircle size={17} className="animate-spin" />
                             Searching your documents and preparing an answer…
                           </div>
                         )
                       ) : message.error ? (
-                        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
+                        <div className="rounded-md border border-danger/30 bg-danger/10 p-4 text-danger">
                           <p>{message.error}</p>
                           {message.userMessageId && <button type="button" onClick={() => retryMessage(message)}
-                            className="mt-3 inline-flex items-center gap-2 rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold hover:bg-rose-100 dark:border-rose-800 dark:hover:bg-rose-900">
+                            className="mt-3 inline-flex items-center gap-2 rounded-lg border border-danger/30 px-3 py-1.5 text-xs font-semibold hover:bg-danger/10">
                             <RotateCcw size={13} /> Retry response
                           </button>}
                         </div>
@@ -280,7 +299,7 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
                           <MarkdownAnswer content={message.result.answer} />
                           <SourceCards sources={message.result.sources.length
                             ? message.result.sources
-                            : message.streamedSources ?? []} />
+                            : message.streamedSources ?? []} onSelect={setSelectedSource} />
                         </>
                       ) : null}
                     </div>
@@ -289,10 +308,22 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
               </div>
             </div>
 
-            <div className="border-t border-slate-100 px-4 pb-5 pt-4 md:px-10">
+            <div className="relative z-10 border-t border-line/50 bg-subtle/70 px-4 pb-5 pt-4 backdrop-blur md:px-10">
               <form onSubmit={ask} className="mx-auto max-w-3xl">
-                {requestError && <p role="alert" className="mb-2 text-sm text-rose-700">{requestError}</p>}
-                <div className="flex items-end gap-3 rounded-2xl border border-slate-300 bg-white p-2 shadow-sm transition focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-50">
+                {requestError && <p role="alert" className="mb-2 text-sm text-danger">{requestError}</p>}
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={() => setCategoryId("")}
+                    className={`rounded-full border px-3 py-1 text-xs ${categoryId === "" ? "border-accent bg-accent-soft text-accent" : "border-line text-muted hover:bg-subtle"}`}>
+                    All sources
+                  </button>
+                  {categories.map((category) => (
+                    <button key={category.id} type="button" onClick={() => setCategoryId(category.id)}
+                      className={`rounded-full border px-3 py-1 text-xs ${categoryId === category.id ? "border-accent bg-accent-soft text-accent" : "border-line text-muted hover:bg-subtle"}`}>
+                      {category.name}
+                    </button>
+                  ))}
+                </div>
+                <div className="ui-glass flex items-end gap-3 rounded-lg p-2 transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent-soft">
                   <textarea
                     rows={1}
                     value={question}
@@ -305,26 +336,49 @@ const Index = ({ user, onLogout, loggingOut }: WorkspaceProps) => {
                     }}
                     placeholder="Ask a question about your documents…"
                     aria-label="Question"
-                    className="max-h-40 min-h-11 flex-1 resize-y bg-transparent px-3 py-3 text-sm outline-none placeholder:text-slate-400"
+                    className="max-h-40 min-h-11 flex-1 resize-y !bg-transparent px-3 py-3 text-sm outline-none placeholder:text-muted"
                   />
                   <button
                     type="submit"
                     disabled={!question.trim() || messages.some((message) => message.pending)}
                     aria-label="Send question"
-                    className="mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                    className="mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-accent text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
                   >
                     <ArrowUp size={19} />
                   </button>
                 </div>
-                <p className="mt-2 text-center text-xs text-slate-400">
+                <p className="mt-2 text-center text-xs text-muted">
                   AI responses can be inaccurate. Review the cited source documents.
                 </p>
               </form>
             </div>
+
+            {selectedSource && (
+              <aside aria-label="Source citation preview" className="fixed inset-y-4 right-4 z-40 flex w-[min(24rem,calc(100vw-2rem))] flex-col overflow-y-auto rounded-xl border border-line bg-surface p-5 shadow-2xl md:inset-y-20 md:right-6">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted">Cited source</p>
+                    <h2 className="mt-2 break-words text-base font-semibold text-fg">{selectedSource.documentName}</h2>
+                  </div>
+                  <button type="button" onClick={() => setSelectedSource(null)} aria-label="Close source preview"
+                    className="shrink-0 rounded-md p-2 text-muted hover:bg-subtle hover:text-fg"><X size={17} /></button>
+                </div>
+                <dl className="mt-5 grid grid-cols-2 gap-3 border-y border-line py-4 text-xs">
+                  <div><dt className="text-muted">Match</dt><dd className="mt-1 font-medium text-fg">{Math.round(selectedSource.score * 100)}%</dd></div>
+                  <div><dt className="text-muted">Chunk</dt><dd className="mt-1 font-mono text-fg">{selectedSource.chunkId.slice(0, 12)}</dd></div>
+                  {selectedSource.page !== null && <div><dt className="text-muted">Page</dt><dd className="mt-1 font-medium text-fg">{selectedSource.page}</dd></div>}
+                  {selectedSource.section && <div><dt className="text-muted">Section</dt><dd className="mt-1 font-medium text-fg">{selectedSource.section}</dd></div>}
+                </dl>
+                <div className="mt-5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Excerpt</h3>
+                  <blockquote className="mt-2 border-l-2 border-accent pl-3 text-sm leading-6 text-fg">{selectedSource.excerpt}</blockquote>
+                </div>
+                <p className="mt-auto pt-6 text-xs leading-5 text-muted">Verify the answer against the original document before relying on it.</p>
+              </aside>
+            )}
           </>
         )}
-      </main>
-    </div>
+    </AppShell>
   )
 }
 
@@ -355,23 +409,24 @@ function toMessages(detail: ConversationDetail): Message[] {
   return result
 }
 
-function SourceCards({ sources }: { sources: SourceCitation[] }) {
+function SourceCards({ sources, onSelect }: { sources: SourceCitation[]; onSelect: (source: SourceCitation) => void }) {
   if (!sources.length) return null
-  return <div className="mt-4 border-t border-slate-100 pt-3">
-    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Sources</p>
+  return <div className="mt-4 border-t border-line/60 pt-3">
+    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Sources</p>
     <div className="grid gap-2">
-      {sources.map((source, index) => <div key={source.chunkId} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      {sources.map((source, index) => <button key={source.chunkId} type="button" onClick={() => onSelect(source)}
+        className="w-full rounded-md border border-line/70 bg-subtle/40 p-3 text-left transition hover:border-accent hover:bg-accent-soft/20">
         <div className="flex items-center justify-between gap-3">
-          <span className="truncate text-xs font-semibold text-slate-700">[{index + 1}] {source.documentName}</span>
-          <span className="shrink-0 text-[11px] text-slate-400">{Math.round(source.score * 100)}% match</span>
+          <span className="truncate text-xs font-semibold text-fg">[{index + 1}] {source.documentName}</span>
+          <span className="shrink-0 text-[11px] text-muted">{Math.round(source.score * 100)}% match</span>
         </div>
-        <p className="mt-1 line-clamp-3 text-xs leading-5 text-slate-600">{source.excerpt}</p>
-        <p className="mt-1 text-[10px] text-slate-400">
+        <p className="mt-1 line-clamp-3 text-xs leading-5 text-muted">{source.excerpt}</p>
+        <p className="mt-1 text-[10px] text-muted">
           Chunk {source.chunkId.slice(0, 8)}
           {source.page !== null ? ` · page ${source.page}` : ""}
           {source.section ? ` · ${source.section}` : ""}
         </p>
-      </div>)}
+      </button>)}
     </div>
   </div>
 }

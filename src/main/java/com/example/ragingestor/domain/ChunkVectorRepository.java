@@ -41,7 +41,8 @@ public class ChunkVectorRepository {
     }
 
     public record ScoredChunk(UUID chunkId, UUID documentId, UUID documentVersionId, String documentName,
-                              String content, Role minRoleRequired, double score, Integer page, String section) {}
+                              String content, Role minRoleRequired, double score, String categorySlug,
+                              Integer page, String section) {}
 
     /**
      * Cosine-distance nearest neighbour search (pgvector's `<=>` operator, lower = more similar),
@@ -64,11 +65,18 @@ public class ChunkVectorRepository {
                 )
                 select c.id as chunk_id, c.document_id, c.version_id as document_version_id,
                        d.filename as document_name, c.content, c.min_role_required,
+                       coalesce((select category.slug
+                                 from document_category dc
+                                 join category on category.id = dc.category_id
+                                 where dc.document_id = d.id
+                                 order by dc.is_primary desc
+                                 limit 1), primary_category.slug) as category_slug,
                        (1.0 - (e.embedding <=> cast(? as vector))) as score,
                        null::integer as page, null::text as section
                 from document_chunk c
                 join chunk_embedding e on e.chunk_id = c.id
                 join document_meta d on d.id = c.document_id
+                left join category primary_category on primary_category.id = d.category_id
                 where c.deleted = false
                   and d.status = 'READY'
                   and ((d.active_version_id is null and c.version_id is null)
@@ -97,6 +105,18 @@ public class ChunkVectorRepository {
                   and (cast(? as varchar) is null or
                        string_to_array(lower(d.tags), ',') @> string_to_array(cast(? as varchar), ','))
                   and (cast(? as uuid) is null or d.uploaded_by = cast(? as uuid))
+                  and (cast(? as uuid) is null
+                       or d.category_id = cast(? as uuid)
+                       or exists (
+                           select 1 from document_category dc
+                           where dc.document_id = d.id
+                             and dc.category_id = cast(? as uuid)
+                       )
+                       or exists (
+                           select 1 from category c
+                           where c.id = cast(? as uuid)
+                             and lower(d.document_type) = lower(c.name)
+                       ))
                 order by e.embedding <=> cast(? as vector)
                 limit ?
                 """;
@@ -127,10 +147,17 @@ public class ChunkVectorRepository {
                 )
                 select c.id as chunk_id, c.document_id, c.version_id as document_version_id,
                        d.filename as document_name, c.content, c.min_role_required,
+                       coalesce((select category.slug
+                                 from document_category dc
+                                 join category on category.id = dc.category_id
+                                 where dc.document_id = d.id
+                                 order by dc.is_primary desc
+                                 limit 1), primary_category.slug) as category_slug,
                        ts_rank_cd(to_tsvector('english', c.content), plainto_tsquery('english', ?)) as score,
                        null::integer as page, null::text as section
                 from document_chunk c
                 join document_meta d on d.id = c.document_id
+                left join category primary_category on primary_category.id = d.category_id
                 where c.deleted = false
                   and d.status = 'READY'
                   and ((d.active_version_id is null and c.version_id is null)
@@ -159,6 +186,18 @@ public class ChunkVectorRepository {
                   and (cast(? as varchar) is null or
                        string_to_array(lower(d.tags), ',') @> string_to_array(cast(? as varchar), ','))
                   and (cast(? as uuid) is null or d.uploaded_by = cast(? as uuid))
+                  and (cast(? as uuid) is null
+                       or d.category_id = cast(? as uuid)
+                       or exists (
+                           select 1 from document_category dc
+                           where dc.document_id = d.id
+                             and dc.category_id = cast(? as uuid)
+                       )
+                       or exists (
+                           select 1 from category c
+                           where c.id = cast(? as uuid)
+                             and lower(d.document_type) = lower(c.name)
+                       ))
                   and to_tsvector('english', c.content) @@ plainto_tsquery('english', ?)
                 order by score desc
                 limit ?
@@ -185,6 +224,11 @@ public class ChunkVectorRepository {
         String ownerId = filters.ownerId() == null ? null : filters.ownerId().toString();
         ps.setString(index++, ownerId);
         ps.setString(index++, ownerId);
+        String categoryId = filters.categoryId() == null ? null : filters.categoryId().toString();
+        ps.setString(index++, categoryId);
+        ps.setString(index++, categoryId);
+        ps.setString(index++, categoryId);
+        ps.setString(index++, categoryId);
         return index;
     }
 
@@ -192,7 +236,8 @@ public class ChunkVectorRepository {
         return new ScoredChunk((UUID) rs.getObject("chunk_id"), (UUID) rs.getObject("document_id"),
                 (UUID) rs.getObject("document_version_id"), rs.getString("document_name"),
                 rs.getString("content"), Role.valueOf(rs.getString("min_role_required")),
-                rs.getDouble("score"), (Integer) rs.getObject("page"), rs.getString("section"));
+                rs.getDouble("score"), rs.getString("category_slug"),
+                (Integer) rs.getObject("page"), rs.getString("section"));
     }
 
     private static String vectorLiteral(float[] embedding) {

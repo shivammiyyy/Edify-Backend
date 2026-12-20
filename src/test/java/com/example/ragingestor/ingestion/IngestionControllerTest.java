@@ -34,14 +34,14 @@ class IngestionControllerTest {
         when(principal.getRole()).thenReturn(Role.WRITE);
         when(principal.getUserId()).thenReturn(userId);
         when(asyncIngestion.prepare(eq("notes.txt"), any(), eq("text/plain"), eq(Role.READ), eq(userId),
-                isNull(), isNull(), isNull(), isNull(), any())).thenReturn(new AsyncIngestionService.Submission(
+                isNull(), isNull(), isNull(), isNull(), any(), isNull())).thenReturn(new AsyncIngestionService.Submission(
                 documentId, jobId, "PROCESSING", false));
         when(asyncIngestion.loadInput(jobId)).thenReturn(new AsyncIngestionService.IngestionInput(jobId,
                 documentId, UUID.randomUUID(), "notes.txt", "documents/key", "text/plain",
                 userId, "correlation-1", com.example.ragingestor.domain.IngestionJob.JobStatus.UPLOADED));
 
         var response = controller.create(new IngestionController.CreateRequest(
-                "notes.txt", "content", Role.READ, null, null, null, null), principal);
+                "notes.txt", "content", Role.READ, null, null, null, null, null), principal);
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         assertEquals(jobId, response.getBody().jobId());
@@ -55,11 +55,11 @@ class IngestionControllerTest {
         UUID documentId = UUID.randomUUID();
         when(principal.getRole()).thenReturn(Role.WRITE);
         when(principal.getUserId()).thenReturn(UUID.randomUUID());
-        when(asyncIngestion.prepare(anyString(), any(), anyString(), any(), any(), any(), any(), any(), any(), any()))
+        when(asyncIngestion.prepare(anyString(), any(), anyString(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(new AsyncIngestionService.Submission(documentId, null, "READY", true));
 
         var response = controller.create(new IngestionController.CreateRequest(
-                "notes.txt", "content", null, null, null, null, null), principal);
+                "notes.txt", "content", null, null, null, null, null, null), principal);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals(documentId, response.getBody().documentId());

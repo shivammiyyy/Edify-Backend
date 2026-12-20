@@ -2,6 +2,7 @@ package com.example.ragingestor.ingestion;
 
 import com.example.ragingestor.domain.DocumentMeta;
 import com.example.ragingestor.domain.IngestionJob;
+import com.example.ragingestor.domain.CategoryClassificationService;
 import com.example.ragingestor.rag.EmbeddingService;
 import com.example.ragingestor.rag.EmbeddingCache;
 import com.example.ragingestor.observability.EdifyMetrics;
@@ -27,10 +28,11 @@ class IngestionProcessorTest {
     private final EmbeddingService embeddings = mock(EmbeddingService.class);
     private final EmbeddingCache embeddingCache = mock(EmbeddingCache.class);
     private final DocumentIngestionEventPublisher events = mock(DocumentIngestionEventPublisher.class);
+    private final CategoryClassificationService categories = mock(CategoryClassificationService.class);
 
     private final IngestionProcessor processor = new IngestionProcessor(ingestion, documents, storage,
             extractor, chunking, embeddings, embeddingCache, events,
-            new EdifyMetrics(new SimpleMeterRegistry()));
+            new EdifyMetrics(new SimpleMeterRegistry()), categories);
 
     @Test
     void movesJobThroughStagesAndIndexesInsideTheVertxWorker() {
@@ -54,6 +56,8 @@ class IngestionProcessorTest {
         processor.process(event);
 
         verify(ingestion).updateJobStatus(jobId, IngestionJob.JobStatus.PARSING);
+        verify(ingestion).updateJobStatus(jobId, IngestionJob.JobStatus.CLASSIFYING);
+        verify(categories).classify(documentId, "policy.txt", text);
         verify(ingestion).updateJobStatus(jobId, IngestionJob.JobStatus.CHUNKING);
         verify(ingestion).updateJobStatus(jobId, IngestionJob.JobStatus.EMBEDDING);
         verify(ingestion).updateJobStatus(jobId, IngestionJob.JobStatus.INDEXING);

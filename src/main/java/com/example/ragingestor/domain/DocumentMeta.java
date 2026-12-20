@@ -39,6 +39,9 @@ public class DocumentMeta {
     @Column(name = "document_type", length = 80)
     private String documentType;
 
+    @Column(name = "category_id")
+    private UUID categoryId;
+
     @Convert(converter = TagListConverter.class)
     @Column(name = "tags", nullable = false, length = 2048)
     private List<String> tags = List.of();
@@ -57,5 +60,5 @@ public class DocumentMeta {
 
     private Instant updatedAt;
 
-    public enum IngestionStatus { PENDING, UPLOADED, PARSING, CHUNKING, EMBEDDING, INDEXING, READY, FAILED, DELETED }
+    public enum IngestionStatus { PENDING, UPLOADED, PARSING, CLASSIFYING, CHUNKING, EMBEDDING, INDEXING, READY, FAILED, DELETED }
 }

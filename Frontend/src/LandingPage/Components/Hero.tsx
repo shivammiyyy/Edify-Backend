@@ -1,99 +1,105 @@
+import { ArrowRight, FileText, ShieldCheck } from "lucide-react"
 
 interface HeroProps {
   onSignIn: () => void
   loading?: boolean
 }
 
+const features = [
+  { step: "01", title: "Connect", text: "Upload PDFs, DOCX files, Markdown or pasted text." },
+  { step: "02", title: "Index", text: "Edify chunks, embeds and applies your workspace permissions." },
+  { step: "03", title: "Ask", text: "Get grounded answers with citations you can verify." },
+]
+
 const Hero = ({ onSignIn, loading = false }: HeroProps) => {
   return (
-    <section className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 flex flex-col items-center justify-center px-6">
-
-      {/* Hero Heading */}
-      <div className="text-center mb-12">
-        <p className="inline-block px-4 py-2 rounded-full bg-blue-100 text-gray-700 text-sm font-medium mb-4">
-          AI Powered Enterprise Knowledge Platform
-        </p>
-
-        <h1 className="text-5xl md:text-6xl font-bold text-slate-900 mb-4">
-          Turn Knowledge Into
-          <span className="text-gray-400"> Intelligence</span>
-        </h1>
-
-        <p className="max-w-2xl mx-auto text-slate-600 text-lg">
-          Organize, search and discover company knowledge using
-          semantic search, embeddings and AI-powered retrieval.
-        </p>
-      </div>
-
-      {/* BOOK */}
-      <div className="relative mb-16">
-
-        {/* Glow */}
-        <div className="absolute inset-0 blur-3xl bg-blue-300/30 scale-125 rounded-full"></div>
-
-        {/* Book Container */}
-        <div className="relative">
-
-          {/* Book Shadow */}
-          <div className="absolute top-5 left-4 w-full h-full bg-slate-300 rounded-xl"></div>
-
-          {/* Spine */}
-          <div className="absolute left-0 top-0 h-full w-5 bg-gradient-to-b from-slate-700 to-slate-900 rounded-l-xl z-20"></div>
-
-          {/* Main Book */}
-          <div className="relative z-30 w-[320px] h-[420px] bg-gradient-to-br from-gray-600 to-gray-800 rounded-xl shadow-2xl border border-blue-400">
-
-            {/* Cover Content */}
-            <div className="h-full flex flex-col justify-center items-center text-white p-8">
-
-              <div className="w-16 h-16 rounded-full bg-white/10 border border-white/20 flex items-center justify-center mb-6">
-                📚
-              </div>
-
-              <h2 className="text-3xl font-bold mb-2">
-                KnowledgeFlow
-              </h2>
-
-              <p className="text-center text-blue-100">
-                Enterprise Knowledge Platform
-              </p>
-
-              <div className="mt-8 w-20 h-[2px] bg-white/30"></div>
-
-              <p className="mt-8 text-center text-sm text-blue-100">
-                Click to Begin the Knowledge Journey
-              </p>
+    <>
+      <section id="product" className="border-b border-line bg-canvas px-6 py-16 md:py-24">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(420px,0.9fr)]">
+          <div>
+            <p className="text-sm font-medium text-accent">Role-aware enterprise search</p>
+            <h1 className="mt-4 max-w-2xl text-4xl font-semibold leading-[1.08] tracking-tight text-fg md:text-[56px]">
+              Answers from your company&apos;s documents, with sources.
+            </h1>
+            <p className="mt-6 max-w-xl text-base leading-7 text-muted md:text-lg">
+              Upload policies, specs and wikis. Edify answers questions using only what each person is allowed to see, and cites every claim.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <button type="button" onClick={onSignIn} disabled={loading}
+                className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-3 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">
+                {loading ? "Connecting…" : "Get started"} <ArrowRight size={16} />
+              </button>
+              <button type="button" onClick={() => document.getElementById("how-it-works")?.scrollIntoView({ behavior: "smooth" })}
+                className="rounded-md border border-line bg-surface px-5 py-3 text-sm font-medium text-fg hover:bg-subtle">
+                See how it works
+              </button>
             </div>
           </div>
 
-          {/* Pages Effect */}
-          <div className="absolute top-2 left-2 w-[320px] h-105 bg-white rounded-xl border border-slate-200 -z-10"></div>
-
-          <div className="absolute top-4 left-4 w-[320px] h-105 bg-slate-100 rounded-xl border border-slate-200 -z-20"></div>
-
+          <div className="overflow-hidden rounded-lg border border-line bg-surface">
+            <div className="flex items-center justify-between border-b border-line px-4 py-3">
+              <span className="text-sm font-medium text-fg">Knowledge workspace</span>
+              <span className="rounded-md bg-success/10 px-2 py-1 text-xs font-medium text-success">Authorized</span>
+            </div>
+            <div className="grid grid-cols-[180px_1fr] min-h-[360px]">
+              <aside className="border-r border-line bg-subtle p-3">
+                {["Overview", "Assistant", "Knowledge", "Access"].map((item, index) => (
+                  <div key={item} className={`mt-1 rounded-md px-3 py-2 text-xs ${index === 1 ? "bg-accent-soft font-medium text-accent" : "text-muted"}`}>{item}</div>
+                ))}
+              </aside>
+              <div className="p-5">
+                <p className="text-xs text-muted">Question</p>
+                <p className="mt-2 text-sm font-medium text-fg">What is our remote work policy?</p>
+                <div className="mt-6 border-t border-line pt-5">
+                  <p className="text-sm leading-6 text-fg">Employees may work remotely up to three days per week, subject to manager approval <span className="text-accent">[1]</span>.</p>
+                  <div className="mt-5 rounded-md border border-line bg-subtle p-3">
+                    <div className="flex items-center gap-2 text-xs font-medium text-fg"><FileText size={14} /> Remote Work Policy.pdf</div>
+                    <p className="mt-2 text-xs leading-5 text-muted">Section 3 · Full-time employees</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* Buttons */}
-      <div className="flex flex-wrap justify-center gap-4">
+      <section id="how-it-works" className="scroll-mt-16 border-b border-line bg-surface px-6 py-20">
+        <div className="mx-auto max-w-5xl">
+          <h2 className="text-center text-2xl font-semibold tracking-tight text-fg md:text-3xl">How Edify works</h2>
+          <div className="mt-12 grid gap-6 md:grid-cols-3">
+            {features.map(({ step, title, text }) => (
+              <div key={title} className="rounded-lg border border-line bg-canvas p-6">
+                <span className="font-mono text-xs text-accent">{step}</span>
+                <h3 className="mt-4 font-semibold text-fg">{title}</h3>
+                <p className="mt-2 text-sm leading-6 text-muted">{text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
-        <button onClick={onSignIn} disabled={loading} className="px-8 py-4 rounded-xl bg-gray-600 hover:bg-gray-700 text-white font-semibold shadow-lg transition-all duration-300 hover:scale-105 disabled:opacity-60">
-          {loading ? 'Connecting...' : 'Sign in with Google →'}
-        </button>
+      <section id="security" className="border-b border-line px-6 py-16">
+        <div className="mx-auto max-w-5xl rounded-lg border border-line bg-surface p-6 md:flex md:items-center md:justify-between md:p-8">
+          <div className="max-w-xl">
+            <div className="flex items-center gap-2 text-fg"><ShieldCheck size={18} className="text-success" /><h2 className="font-semibold">Retrieval is permission-aware</h2></div>
+            <p className="mt-2 text-sm leading-6 text-muted">Unauthorized chunks are filtered before they reach the language model.</p>
+          </div>
+          <span className="mt-5 inline-block rounded-md border border-line px-3 py-2 font-mono text-xs text-muted md:mt-0">role + folder rules</span>
+        </div>
+      </section>
 
-        <button onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' })} className="px-8 py-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold shadow-sm transition-all duration-300">
-          Explore the platform
-        </button>
+      <section id="integrations" className="px-6 py-14">
+        <div className="mx-auto max-w-5xl text-center">
+          <p className="text-sm font-medium text-fg">Integrations</p>
+          <p className="mt-3 text-sm text-muted">Confluence · Jira · Slack · Gmail <span className="ml-2 text-xs">(Coming soon)</span></p>
+        </div>
+      </section>
 
-      </div>
+      <footer className="border-t border-line px-6 py-8 text-center text-sm text-muted">
+        © {new Date().getFullYear()} Edify
+      </footer>
+    </>
+  )
+}
 
-      {/* Hint */}
-      <p id="how-it-works" className="mt-8 text-slate-500 text-sm">
-        Securely ingest your knowledge and find answers grounded in your documents.
-      </p>
-
-    </section>
-  );
-};
-
-export default Hero;
+export default Hero

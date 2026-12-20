@@ -36,6 +36,14 @@ public class AsyncIngestionService {
     public Submission prepare(String filename, byte[] original, String contentType, Role minimumRole,
                               UUID actorId, UUID folderId, String department, String documentType,
                               List<String> tags, String correlationId) {
+        return prepare(filename, original, contentType, minimumRole, actorId, folderId, department,
+                documentType, tags, correlationId, null);
+    }
+
+    @Transactional
+    public Submission prepare(String filename, byte[] original, String contentType, Role minimumRole,
+                              UUID actorId, UUID folderId, String department, String documentType,
+                              List<String> tags, String correlationId, UUID categoryId) {
         String contentHash = sha256(original);
         Optional<DocumentMeta> duplicate = versions.findDuplicates(actorId, folderId, contentHash,
                 DocumentMeta.IngestionStatus.DELETED, DocumentMeta.IngestionStatus.FAILED).stream().findFirst();
@@ -54,6 +62,10 @@ public class AsyncIngestionService {
         document.setDepartment(cleanOptional(department));
         document.setDocumentType(cleanOptional(documentType));
         document.setTags(normalizeTags(tags));
+        if (document.getDocumentType() == null) {
+            document.setDocumentType(classifyCategory(filename, tags));
+        }
+        document.setCategoryId(categoryId);
         document.setStatus(DocumentMeta.IngestionStatus.UPLOADED);
         document = documents.save(document);
 
@@ -240,5 +252,19 @@ public class AsyncIngestionService {
                     "At most 10 tags are allowed, using letters, numbers, spaces, underscores, or hyphens");
         }
         return normalized;
+    }
+
+    private static String classifyCategory(String filename, List<String> tags) {
+        String text = ((filename == null ? "" : filename) + " " +
+                (tags == null ? "" : String.join(" ", tags))).toLowerCase();
+        if (text.matches(".*(hr|human.resources|employee|leave|benefit|payroll|onboarding).*")) return "HR";
+        if (text.matches(".*(engineer|code|api|architecture|deploy|technical|software).*")) return "Engineering";
+        if (text.matches(".*(legal|contract|compliance|privacy|policy|terms).*")) return "Legal";
+        if (text.matches(".*(finance|invoice|budget|expense|revenue|accounting).*")) return "Finance";
+        if (text.matches(".*(it|device|network|infrastructure|laptop|support).*")) return "IT";
+        if (text.matches(".*(security|incident|threat|vulnerability|access).*")) return "Security";
+        if (text.matches(".*(sales|pipeline|proposal|pricing|crm).*")) return "Sales";
+        if (text.matches(".*(customer|ticket|helpdesk|service|faq).*")) return "Support";
+        return "General";
     }
 }

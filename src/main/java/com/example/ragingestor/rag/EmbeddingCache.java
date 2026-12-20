@@ -32,6 +32,17 @@ public class EmbeddingCache {
         return embedBatch(provider, List.of(text)).get(0);
     }
 
+    public float[] embedQuery(EmbeddingProvider provider, String text) {
+        String key = key(provider.modelId() + ":query", text);
+        String cached = redis.opsForValue().get(key);
+        if (cached != null) {
+            return validate(decode(cached));
+        }
+        float[] vector = validate(provider.embedQuery(text));
+        redis.opsForValue().set(key, encode(vector), ttl);
+        return vector;
+    }
+
     public List<float[]> embedBatch(EmbeddingProvider provider, List<String> texts) {
         if (texts.isEmpty()) {
             return List.of();

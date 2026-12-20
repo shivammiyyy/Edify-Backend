@@ -16,7 +16,7 @@ import java.util.concurrent.ExecutionException;
  * request, so a batch is sent sequentially to avoid overwhelming a local model.
  */
 @Service
-@ConditionalOnProperty(name = "app.ai.provider", havingValue = "ollama", matchIfMissing = true)
+@ConditionalOnProperty(name = "app.embeddings.provider", havingValue = "ollama", matchIfMissing = true)
 public class HttpEmbeddingService implements EmbeddingService {
 
     private final WebClient webClient;

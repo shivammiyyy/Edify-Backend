@@ -10,14 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.EventListener;
 
-/**
- * Vert.x runs *inside* the Spring process (a Vertx instance is just another bean),
- * rather than as a second standalone HTTP server. Spring MVC + Spring Security stay
- * the single front door and the single place authorization is enforced; the
- * IngestionVerticle is only reached internally over the Vert.x event bus, from
- * already-authorized Spring controllers. This avoids re-implementing session/role
- * checks a second time on a separate Vert.x router.
- */
+
 @Configuration
 public class VertxConfig {
 

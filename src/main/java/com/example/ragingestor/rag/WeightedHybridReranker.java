@@ -37,7 +37,7 @@ public class WeightedHybridReranker implements Reranker {
                     + KEYWORD_WEIGHT * keywordScores.getOrDefault(chunk.chunkId(), 0.0);
             ranked.add(new ScoredChunk(chunk.chunkId(), chunk.documentId(), chunk.documentVersionId(),
                     chunk.documentName(), chunk.content(), chunk.minRoleRequired(), score,
-                    chunk.page(), chunk.section()));
+                    chunk.categorySlug(), chunk.page(), chunk.section()));
         }
         return ranked.stream().sorted(Comparator.comparingDouble(ScoredChunk::score).reversed())
                 .limit(Math.max(0, limit)).toList();

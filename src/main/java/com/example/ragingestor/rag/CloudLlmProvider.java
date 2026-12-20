@@ -19,7 +19,7 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 @Service
-@ConditionalOnProperty(name = "app.ai.provider", havingValue = "cloud")
+@ConditionalOnProperty(name = "app.llm.provider", havingValue = "cloud")
 public class CloudLlmProvider implements LlmProvider {
 
     private final RestClient restClient;
