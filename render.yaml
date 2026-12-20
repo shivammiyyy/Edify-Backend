@@ -37,9 +37,23 @@ services:
         sync: false
       - key: AI_PROVIDER
         value: gemini
-      - key: GEMINI_API_KEY
+      - key: LLM_PROVIDER
+        value: groq
+      - key: EMBEDDINGS_PROVIDER
+        value: gemini
+      - key: GROQ_API_KEY
         sync: false
-      - key: GEMINI_LLM_MODEL
+      - key: GROQ_API_BASE_URL
+        value: https://api.groq.com/openai/v1/chat/completions
+      - key: GROQ_LLM_MODEL
+        value: openai/gpt-oss-120b
+      - key: LLM_CONTEXT_WINDOW_TOKENS
+        value: "131072"
+      - key: LLM_MAX_OUTPUT_TOKENS
+        value: "4096"
+      - key: LLM_CONTEXT_SAFETY_TOKENS
+        value: "1024"
+      - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_EMBEDDINGS_MODEL
         sync: false

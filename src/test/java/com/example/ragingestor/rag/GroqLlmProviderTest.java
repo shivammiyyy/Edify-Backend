@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GroqLlmProviderTest {
 
@@ -63,9 +65,14 @@ class GroqLlmProviderTest {
         assertEquals("Bearer test-groq-key", requests.get(0).authorization());
         assertEquals("openai/gpt-oss-120b", requests.get(0).body().path("model").asText());
         assertEquals(4096, requests.get(0).body().path("max_completion_tokens").asInt());
-        assertEquals(131072, 131072);
         assertEquals("system rules", requests.get(0).body().at("/messages/0/content").asText());
-        assertEquals(true, requests.get(1).body().path("stream").asBoolean());
+        assertTrue(requests.get(1).body().path("stream").asBoolean());
+    }
+
+    @Test
+    void rejectsOutputLimitThatExceedsModelContextWindow() {
+        assertThrows(IllegalArgumentException.class, () -> new GroqLlmProvider(objectMapper, endpoint,
+                "openai/gpt-oss-120b", "test-groq-key", Duration.ofSeconds(5), 4096, 4096));
     }
 
     private static void respond(com.sun.net.httpserver.HttpExchange exchange, String contentType, String body)

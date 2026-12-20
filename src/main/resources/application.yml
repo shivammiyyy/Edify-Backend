@@ -126,6 +126,7 @@ app:
     timeout: ${LLM_TIMEOUT:PT90S}
     context-window-tokens: ${LLM_CONTEXT_WINDOW_TOKENS:131072}
     max-output-tokens: ${LLM_MAX_OUTPUT_TOKENS:4096}
+    context-safety-tokens: ${LLM_CONTEXT_SAFETY_TOKENS:1024}
 
   gemini:
     base-url: ${GEMINI_API_BASE_URL:https://generativelanguage.googleapis.com}

@@ -70,12 +70,15 @@ requires configured chat and embeddings endpoints/models; it does not provision 
 static SPA into Nginx for the default stack. Both backend images run as an unprivileged
 UID and include a readiness-based health check.
 
-The default provider is Google Gemini API Studio, using `gemini-2.5-flash` for generation
-and `gemini-embedding-001` for embeddings. One `GEMINI_API_KEY` (or the existing `API_KEY`
-alias) authenticates both API methods. Embeddings request `RETRIEVAL_DOCUMENT` for chunks
-and `RETRIEVAL_QUERY` for searches, with 1024 output dimensions to match `vector(1024)`.
-Set `AI_PROVIDER=ollama` for local Ollama or `AI_PROVIDER=cloud` for OpenAI-compatible
-endpoints.
+Chat and embedding providers are configured independently. The default configuration uses
+Groq's OpenAI-compatible endpoint with `openai/gpt-oss-120b` (131,072-token context) for
+chat, and Gemini `gemini-embedding-001` for embeddings. Groq uses `GROQ_API_KEY`; Gemini
+embeddings require a separate `GEMINI_API_KEY`. The RAG prompt budget reserves 4,096
+completion tokens and 1,024 safety tokens, dropping oldest conversation history and
+lowest-ranked retrieved chunks if needed. Gemini embeddings request `RETRIEVAL_DOCUMENT`
+for chunks and `RETRIEVAL_QUERY` for searches, with 1024 output dimensions to match
+`vector(1024)`. Set `LLM_PROVIDER=ollama` and/or `EMBEDDINGS_PROVIDER=ollama` for local
+Ollama, or use `cloud` for an OpenAI-compatible endpoint.
 
 RAG retrieval combines authorization-filtered pgvector cosine results and PostgreSQL
 English full-text results. `WeightedHybridReranker` uses 0.7 vector and 0.3 normalized
@@ -122,9 +125,11 @@ replay after a process restart. Important settings include:
 | `POSTGRES_URL`, `POSTGRES_USERNAME`, `POSTGRES_PASSWORD` | External PostgreSQL connection |
 | `UPSTASH_REDIS_URI` | External Upstash Redis connection URI |
 | `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_BUCKET_NAME`, `AWS_REGION` | AWS S3 object storage credentials and bucket |
-| `GEMINI_API_KEY`, `GEMINI_LLM_MODEL`, `GEMINI_EMBEDDINGS_MODEL` | Google Gemini API key and models |
+| `LLM_PROVIDER`, `EMBEDDINGS_PROVIDER` | Select Groq/Gemini independently; Ollama and OpenAI-compatible `cloud` are also available |
+| `GROQ_API_KEY`, `GROQ_LLM_MODEL`, `GROQ_API_BASE_URL` | Groq chat API configuration |
+| `LLM_CONTEXT_WINDOW_TOKENS`, `LLM_MAX_OUTPUT_TOKENS` | Groq model context (131072) and output limit (4096) |
+| `GEMINI_API_KEY`, `GEMINI_EMBEDDINGS_MODEL` | Google Gemini embedding API key and model |
 | `GEMINI_API_BASE_URL`, `EMBEDDINGS_DIMENSION` | Gemini API base URL and embedding size (must match pgvector) |
-| `AI_PROVIDER` | `gemini` (default), `ollama`, or OpenAI-compatible `cloud` provider |
 | `LLM_URL`, `LLM_API_KEY`, `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY` | Optional settings for Ollama or OpenAI-compatible provider modes |
 | `UPSTASH_REDIS_URI` | Upstash Redis URI (`rediss://`); `REDIS_URL` remains supported as a fallback |
 | `AWS_ACCESS_KEY`, `AWS_SECRET_KEY` | IAM credentials scoped to the document bucket |

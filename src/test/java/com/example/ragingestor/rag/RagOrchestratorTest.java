@@ -97,4 +97,33 @@ class RagOrchestratorTest {
         assertTrue(userPrompt.getValue().contains("RETRIEVED_DOCUMENTS_JSON"));
         assertTrue(userPrompt.getValue().contains(maliciousExcerpt));
     }
+
+    @Test
+    void keepsPromptWithinConfiguredContextByDroppingOldHistoryAndLowerRankedChunks() {
+        QueryIntentClassifier classifier = mock(QueryIntentClassifier.class);
+        VectorSearchService search = mock(VectorSearchService.class);
+        LlmProvider llm = mock(LlmProvider.class);
+        String question = "What does the policy say?";
+        ScoredChunk best = new ScoredChunk(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                "best.txt", "best-evidence ".repeat(1_000), Role.READ, 0.9, null, null, null);
+        ScoredChunk lower = new ScoredChunk(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                "lower.txt", "lower-evidence ".repeat(1_000), Role.READ, 0.5, null, null, null);
+        when(classifier.classify(question))
+                .thenReturn(new QueryIntentClassifier.IntentResult(true, "document_query", ""));
+        when(search.search(eq(question), eq(Role.READ), any(RetrievalFilters.class)))
+                .thenReturn(List.of(best, lower));
+        when(llm.complete(anyString(), anyString())).thenReturn("Answer.");
+
+        RagOrchestrator orchestrator = new RagOrchestrator(classifier, search, llm, new ObjectMapper(),
+                new EdifyMetrics(new SimpleMeterRegistry()), 8192, 512, 512);
+
+        RagOrchestrator.RagAnswer answer = orchestrator.answer(question, Role.READ, RetrievalFilters.empty());
+
+        assertEquals(1, answer.sources().size());
+        assertEquals(best.chunkId(), answer.sources().get(0).chunkId());
+        org.mockito.ArgumentCaptor<String> prompt = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(llm).complete(anyString(), prompt.capture());
+        assertTrue(prompt.getValue().contains("best-evidence"));
+        assertTrue(!prompt.getValue().contains("lower-evidence"));
+    }
 }

@@ -48,6 +48,7 @@ app:
     timeout: ${LLM_TIMEOUT:PT90S}
     context-window-tokens: ${LLM_CONTEXT_WINDOW_TOKENS:131072}
     max-output-tokens: ${LLM_MAX_OUTPUT_TOKENS:4096}
+    context-safety-tokens: ${LLM_CONTEXT_SAFETY_TOKENS:1024}
   embeddings:
     provider: ${EMBEDDINGS_PROVIDER:${AI_PROVIDER:gemini}}
     url: ${EMBEDDINGS_URL:http://localhost:11434/api/embeddings}

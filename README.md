@@ -66,7 +66,7 @@ Organizations accumulate policies, runbooks, product specs, and other critical k
 | ⚡ **Ingest** | Asynchronous Kafka → Vert.x pipeline: extract, chunk, embed, index — with live progress |
 | 🔎 **Retrieve** | Hybrid search (pgvector semantic + PostgreSQL full-text) with weighted reranking |
 | 💬 **Answer** | Streaming (SSE) answers grounded in your documents, always with source citations |
-| 🔌 **Flex** | Google Gemini API for generation and embeddings, with optional Ollama/OpenAI-compatible providers |
+| 🔌 **Flex** | Groq free-tier chat with Gemini embeddings, plus optional Ollama/OpenAI-compatible providers |
 
 ## 🧩 Architecture
 
@@ -85,7 +85,7 @@ flowchart LR
     Kafka --> Worker["⚙️ Vert.x worker<br/>(same JVM)"]
     Worker --> Parse["Extract → Chunk → Embed"]
     Parse --> DB[("🐘 PostgreSQL + pgvector")]
-    Parse --> AI["🤖 Google Gemini API"]
+    Parse --> AI["🤖 Groq chat + Gemini embeddings"]
 
     RAG --> Search["Authorized hybrid retrieval<br/>+ weighted reranking"]
     Search --> DB
@@ -115,11 +115,11 @@ See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full write-up.
 
 | Requirement | Needed for | Notes |
 |---|---|---|
-| 🐳 **Docker Desktop** (Compose v2) | Both options | Runs Kafka and the application; PostgreSQL, Redis, S3, and Gemini API are external |
+| 🐳 **Docker Desktop** (Compose v2) | Both options | Runs Kafka and the application; PostgreSQL, Redis, S3, Groq, and Gemini are external |
 | ☕ **Java 17** + **Maven** | Option B | Native backend |
 | 🟢 **Node.js** + **npm** | Option B | Native frontend |
 | 🔑 **Google OAuth 2.0 Web client** | Both options | See [Google OAuth setup](#google-oauth-setup) |
-| 🔑 **Google AI Studio API key** | Both options | One Gemini API key is used for chat and embeddings |
+| 🔑 **Groq API key + Google AI Studio API key** | Both options | Groq handles chat; Gemini handles embeddings |
 
 > [!TIP]
 > Set Google OAuth based on your run mode:
@@ -133,8 +133,8 @@ Runs the bundled UI/API and Kafka in Docker. PostgreSQL/pgvector, Redis, S3, and
 ```powershell
 # 1. Create .env from the example and set credentials/endpoints for Neon,
 #    Redis, S3, Google OAuth, and your hosted chat + embedding models.
-#    Set AI_PROVIDER=gemini and GEMINI_API_KEY (or API_KEY); Gemini models are
-#    configured separately for generation and 1024-dimensional embeddings.
+#    Set GROQ_API_KEY and GEMINI_API_KEY. The Groq chat model has a 131,072-token
+#    context window; Gemini embeddings remain configured for 1024 dimensions.
 Copy-Item .env.example .env
 
 # 2. Build and start the app and local Kafka broker
@@ -158,7 +158,7 @@ docker compose -f docker-compose.prod.yml down        # -v removes only local Ka
 
 ### Option B — Native hot-reload development
 
-Kafka runs in Docker; PostgreSQL, Redis, and S3 are external. The backend and frontend run natively for fast feedback. By default they use Gemini API Studio for chat and embeddings.
+Kafka runs in Docker; PostgreSQL, Redis, and S3 are external. The backend and frontend run natively for fast feedback. By default, chat uses Groq and embeddings use Gemini API Studio.
 
 ```powershell
 # Infrastructure: Kafka only (DB, cache, and object storage are external)
@@ -236,11 +236,11 @@ Stop Kafka with `docker compose -f docker-compose.dev.yml down` (add `-v` to del
   reranked with 0.7 vector / 0.3 keyword score weights. Optional department, document
   type, tags, and owner filters apply before retrieval. Answers include source citations,
   and retrieved excerpts are treated as untrusted evidence by the LLM.
-- **Google Gemini integration** — one AI Studio API key serves generation and embeddings;
-  document and query embeddings use Gemini retrieval task types and 1024 dimensions to
-  match the pgvector column. Re-ingest existing documents after changing embedding models
-  because vectors from different models are not comparable. Optional Ollama and
-  OpenAI-compatible providers remain available.
+- **Groq + Gemini integration** — Groq serves chat while Gemini embeds documents and
+  queries using retrieval task types and 1024 dimensions to match the pgvector column.
+  The RAG prompt is kept within the configured model context window. Re-ingest documents
+  after changing embedding models because vectors from different models are not
+  comparable. Optional Ollama and OpenAI-compatible providers remain available.
 - **Persisted AI conversations** — per-user conversation/message history, short recent
   context for follow-up questions, progressively rendered Markdown answers and source
   cards, retry for interrupted responses, and token/source/status/completion/error SSE events.
@@ -276,7 +276,7 @@ Representative UI captures currently checked into the repository:
 |---|---|
 | Backend | Java 17, Spring Boot, Spring Security, OAuth2/OIDC, Spring MVC, Vert.x |
 | Data and infrastructure | PostgreSQL, pgvector, Redis, Kafka, AWS S3 |
-| AI | Google Gemini API, optional Ollama/OpenAI-compatible providers, hybrid RAG, SSE |
+| AI | Groq chat, Gemini embeddings, optional Ollama/OpenAI-compatible providers, hybrid RAG, SSE |
 | Frontend | React, TypeScript, Vite, Tailwind CSS, Lucide |
 | Delivery | Docker Compose, GitHub Actions, GHCR, Vercel/Render deployment configuration |
 | Quality | JUnit, Spring Boot Test, Testcontainers, Actuator, Micrometer |
@@ -386,13 +386,18 @@ All of these have `localhost`-friendly defaults in `application.yml`; override v
 | `APP_ADMIN_EMAIL` | The one hardcoded admin | `admin@example.com` |
 | `FRONTEND_ORIGIN` | CORS-allowed SPA origin | `http://localhost:5173` |
 | `OAUTH_SUCCESS_URL` | Redirect target after login | `/` |
-| `AI_PROVIDER` | AI implementation: `gemini` (default), `ollama`, or OpenAI-compatible `cloud` | `gemini` |
-| `GEMINI_API_KEY` | Google AI Studio API key shared by Gemini generation and embeddings (`API_KEY` is a supported alias) | Required |
-| `GEMINI_LLM_MODEL` | Gemini generation model | `gemini-2.5-flash` |
+| `LLM_PROVIDER` / `EMBEDDINGS_PROVIDER` | Select providers independently: `groq`, `gemini`, `ollama`, or OpenAI-compatible `cloud` | `groq` / `gemini` |
+| `GROQ_API_KEY` | Groq API key for chat (`API_KEY` is accepted as a legacy Groq-key fallback) | Required |
+| `GROQ_API_BASE_URL` | Groq OpenAI-compatible chat-completions endpoint | `https://api.groq.com/openai/v1/chat/completions` |
+| `GROQ_LLM_MODEL` | Groq model | `openai/gpt-oss-120b` |
+| `LLM_CONTEXT_WINDOW_TOKENS` | Configured model context window; RAG trims history and lower-ranked chunks to fit | `131072` |
+| `LLM_MAX_OUTPUT_TOKENS` / `LLM_CONTEXT_SAFETY_TOKENS` | Completion limit and context headroom reserved from the input budget | `4096` / `1024` |
+| `GEMINI_API_KEY` | Google AI Studio key for document and query embeddings | Required |
+| `GEMINI_LLM_MODEL` | Optional Gemini generation model when `LLM_PROVIDER=gemini` | `gemini-2.5-flash` |
 | `GEMINI_EMBEDDINGS_MODEL` | Gemini embedding model | `gemini-embedding-001` |
 | `GEMINI_API_BASE_URL` | Gemini API base URL | `https://generativelanguage.googleapis.com` |
 | `EMBEDDINGS_DIMENSION` | Gemini embedding output size; must match pgvector's `vector(1024)` column | `1024` |
-| `LLM_URL` / `LLM_MODEL` / `LLM_API_KEY` | Optional LLM endpoint and model for Ollama or OpenAI-compatible `cloud` provider | Provider-specific |
+| `LLM_URL` / `LLM_MODEL` / `LLM_API_KEY` | Optional endpoint/model/key overrides for Ollama or OpenAI-compatible `cloud` | Provider-specific |
 | `EMBEDDINGS_URL` / `EMBEDDINGS_MODEL` / `EMBEDDINGS_API_KEY` | Optional embedding endpoint and model for Ollama or OpenAI-compatible `cloud` provider | Provider-specific |
 | `LLM_TIMEOUT` / `EMBEDDINGS_TIMEOUT` | Provider request timeouts | `PT90S` / `PT60S` |
 | `AWS_ACCESS_KEY` / `AWS_SECRET_KEY` | AWS IAM access key ID and secret access key with access to the document bucket | — |
@@ -537,8 +542,9 @@ secrets (`sync: false`); set the following:
 | `FRONTEND_ORIGIN`, `OAUTH_SUCCESS_URL` | Exact Vercel origin, e.g. `https://edify.vercel.app` and `https://edify.vercel.app/` |
 | `AWS_ACCESS_KEY`, `AWS_SECRET_KEY` | AWS IAM credentials restricted to the configured document bucket |
 | `AWS_BUCKET_NAME`, `AWS_REGION` | Existing S3 bucket name and its AWS region |
-| `GEMINI_API_KEY` | Google AI Studio key for Gemini chat and embeddings |
-| `GEMINI_LLM_MODEL`, `GEMINI_EMBEDDINGS_MODEL` | Gemini models; embeddings configured for 1024 dimensions |
+| `GROQ_API_KEY`, `GROQ_LLM_MODEL` | Groq chat credentials and model |
+| `LLM_CONTEXT_WINDOW_TOKENS`, `LLM_MAX_OUTPUT_TOKENS` | Groq context window (`131072`) and output cap (`4096`) |
+| `GEMINI_API_KEY`, `GEMINI_EMBEDDINGS_MODEL` | Google AI Studio embedding credentials and model; embeddings configured for 1024 dimensions |
 
 Add the Render callback URL `https://<render-service>.onrender.com/login/oauth2/code/google`
 to the Google OAuth client's authorized redirect URIs. Production sessions use secure,
@@ -550,7 +556,7 @@ automatic replay after a backend restart; use a durable queue for workloads requ
 
 The free Render web tier can sleep and has ephemeral local storage, so store documents in
 external object storage and expect cold starts. Never use Render's filesystem for
-permanent documents. Provision Neon, Upstash, object storage, Gemini API access, and OAuth
+permanent documents. Provision Neon, Upstash, object storage, Groq and Gemini API access, and OAuth
 secrets separately; no cloud resources or credentials are created by this repository.
 The app does not yet implement tenant isolation.
 

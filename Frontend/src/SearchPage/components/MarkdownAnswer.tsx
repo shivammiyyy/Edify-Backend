@@ -5,13 +5,14 @@ interface MarkdownAnswerProps {
 }
 
 const MarkdownAnswer = ({ content }: MarkdownAnswerProps) => {
-  const lines = content.replace(/\r\n?/g, "\n").split("\n")
+  const lines = normalizeTableLines(content).split("\n")
   const blocks: ReactNode[] = []
   let paragraph: string[] = []
   let code: string[] = []
   let list: { ordered: boolean; items: string[] } | null = null
   let inCode = false
   let codeLanguage = ""
+  let skipThroughLine = -1
 
   const flushParagraph = () => {
     if (!paragraph.length) return
@@ -28,6 +29,8 @@ const MarkdownAnswer = ({ content }: MarkdownAnswerProps) => {
   }
 
   lines.forEach((line, index) => {
+    if (index <= skipThroughLine) return
+
     const fence = line.match(/^```(\S*)\s*$/)
     if (fence) {
       flushParagraph()
@@ -47,6 +50,38 @@ const MarkdownAnswer = ({ content }: MarkdownAnswerProps) => {
     }
     if (inCode) {
       code.push(line)
+      return
+    }
+
+    const headerCells = tableCells(line)
+    const separatorCells = index + 1 < lines.length ? tableCells(lines[index + 1]) : null
+    if (headerCells && separatorCells && isTableSeparator(separatorCells)
+      && headerCells.length === separatorCells.length) {
+      flushParagraph()
+      flushList()
+      const rows: string[][] = []
+      let rowIndex = index + 2
+      while (rowIndex < lines.length) {
+        const cells = tableCells(lines[rowIndex])
+        if (!cells || cells.length !== headerCells.length) break
+        rows.push(cells)
+        rowIndex++
+      }
+      skipThroughLine = Math.max(index + 1, rowIndex - 1)
+      blocks.push(<div key={`table-${index}`} className="my-4 overflow-x-auto">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="bg-subtle/70">
+            <tr>{headerCells.map((cell, cellIndex) => <th key={cellIndex}
+              className="border border-line px-3 py-2 font-semibold">{inline(cell)}</th>)}</tr>
+          </thead>
+          <tbody>
+            {rows.map((row, rowNumber) => <tr key={rowNumber} className="odd:bg-surface even:bg-subtle/30">
+              {row.map((cell, cellIndex) => <td key={cellIndex}
+                className="border border-line px-3 py-2 align-top">{inline(cell)}</td>)}
+            </tr>)}
+          </tbody>
+        </table>
+      </div>)
       return
     }
 
@@ -101,6 +136,30 @@ const MarkdownAnswer = ({ content }: MarkdownAnswerProps) => {
   flushList()
 
   return <div className="markdown-answer break-words">{blocks.map((block, index) => <Fragment key={index}>{block}</Fragment>)}</div>
+}
+
+function normalizeTableLines(content: string): string {
+  return content.replace(/\r\n?/g, "\n").split("\n").flatMap((line) => {
+    const separator = /\|\s*:?-{3,}[^|\n]*(?:\|[^|\n]*)*\|/.exec(line)
+    if (!separator) return [line]
+
+    const tableStart = line.indexOf("|")
+    if (tableStart < 0 || tableStart >= separator.index) return [line]
+
+    const beforeTable = line.slice(0, tableStart).trimEnd()
+    const table = line.slice(tableStart).replace(/\|\s+(?=\|)/g, "|\n")
+    return beforeTable ? [beforeTable, ...table.split("\n")] : table.split("\n")
+  }).join("\n")
+}
+
+function tableCells(line: string): string[] | null {
+  const trimmed = line.trim()
+  if (!trimmed.startsWith("|") || !trimmed.endsWith("|")) return null
+  return trimmed.slice(1, -1).split("|").map((cell) => cell.trim())
+}
+
+function isTableSeparator(cells: string[]): boolean {
+  return cells.every((cell) => /^:?-{3,}:?$/.test(cell))
 }
 
 const inlinePattern = /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|\[[^\]]+\]\([^)]+\))/g

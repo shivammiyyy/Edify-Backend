@@ -1,0 +1,53 @@
+name: Deploy frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Frontend/**"
+      - "netlify.toml"
+      - ".github/workflows/deploy-frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Trigger Netlify deployment
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: Frontend
+        run: npm ci
+
+      - name: Lint and build
+        working-directory: Frontend
+        run: |
+          npm run lint
+          npm run build
+
+      - name: Trigger production deploy
+        env:
+          NETLIFY_DEPLOY_HOOK_URL: ${{ secrets.NETLIFY_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$NETLIFY_DEPLOY_HOOK_URL" ]; then
+            echo "::error::Set the NETLIFY_DEPLOY_HOOK_URL GitHub Actions secret."
+            exit 1
+          fi
+          curl --fail --silent --show-error --output /dev/null \
+            --request POST "$NETLIFY_DEPLOY_HOOK_URL"
+          echo "Netlify production deployment triggered."
