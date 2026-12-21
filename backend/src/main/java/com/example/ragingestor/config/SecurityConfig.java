@@ -51,7 +51,7 @@ public class SecurityConfig {
                 .requestMatchers("/login/**", "/oauth2/**", "/error", "/actuator/health",
                         "/actuator/health/**").permitAll()
                 .requestMatchers("/actuator/**").hasRole("ADMIN")
-                .requestMatchers("/", "/index.html", "/assets/**", "/favicon.svg", "/icons.svg").permitAll()
+                .requestMatchers("/", "/health", "/index.html", "/assets/**", "/favicon.svg", "/icons.svg").permitAll()
                 .requestMatchers("/api/csrf").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/documents").hasAnyRole("READ", "WRITE", "CUSTODIAN", "ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/documents/**").hasAnyRole("READ", "WRITE", "CUSTODIAN", "ADMIN")

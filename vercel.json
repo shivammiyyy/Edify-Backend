@@ -59,6 +59,18 @@
       }
     },
     {
+      "source": "/health",
+      "destination": {
+        "service": "edify-backend"
+      }
+    },
+    {
+      "source": "/",
+      "destination": {
+        "service": "edify-backend"
+      }
+    },
+    {
       "source": "/(.*)",
       "destination": {
         "service": "frontend"
