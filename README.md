@@ -518,9 +518,10 @@ npm run build
   backend (including Testcontainers), `npm run lint && npm run build` for the frontend,
   Trivy high/critical dependency scanning, and Docker builds for bundled, backend-only,
   and frontend images.
-- **`.github/workflows/deploy-vercel.yml`** verifies both apps and triggers the
-  Vercel production deployment when `backend/`, `Frontend/`, or `vercel.json` changes.
-  Configure `VERCEL_DEPLOY_HOOK_URL` as a GitHub Actions secret.
+- **`.github/workflows/deploy-production.yml`** is a manual-only production deploy.
+  Run it from the Actions tab on `main`; it verifies both apps before triggering
+  Netlify and Render deploy hooks. Configure `NETLIFY_DEPLOY_HOOK_URL` and
+  `RENDER_DEPLOY_HOOK_URL` as GitHub Actions secrets.
 - **`.github/workflows/docker-publish.yml`** publishes `ghcr.io/<owner>/edify-backend`
   and `ghcr.io/<owner>/edify-frontend` on pushes to `main`, version tags, and manual
   dispatch. The workflow uses the built-in `GITHUB_TOKEN`; no registry secret is needed.
@@ -541,10 +542,12 @@ between the services, so no Vercel service binding is configured. Leave
 the repository root selected; configure the environment below for Production and set
 `PORT=8080`. Vercel Services and the Container runtime are Beta.
 
-For CI/CD, create a Vercel production Deploy Hook for `main` and add it as the GitHub
-Actions secret `VERCEL_DEPLOY_HOOK_URL`. The GitHub workflow verifies Maven tests and
-frontend lint/build before triggering that hook. Disable automatic Vercel Git deployments
-if you want GitHub Actions to be the only deployment trigger.
+CI runs on every push. For controlled production releases, disable automatic production
+deploys from Git on both Netlify and Render, create a production deploy hook for each,
+and add them as the GitHub Actions secrets `NETLIFY_DEPLOY_HOOK_URL` and
+`RENDER_DEPLOY_HOOK_URL`. Run **Actions → Deploy production → Run workflow** on `main`
+when you are ready to release. The workflow re-runs backend tests and frontend lint/build
+before triggering either deployment.
 
 Set Google OAuth's authorized JavaScript origin to `https://<app-domain>` and redirect
 URI to `https://<app-domain>/login/oauth2/code/google`. Set `FRONTEND_ORIGIN` to
