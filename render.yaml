@@ -3,7 +3,7 @@ services:
     name: edify-backend
     runtime: docker
     plan: free
-    dockerfilePath: ./backend/Dockerfile.backend
+    dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     healthCheckPath: /actuator/health
     envVars:

@@ -1,3 +1,10 @@
+Error: could not connect to $PORT=80.
+
+Vercel forwards requests to the port defined by the `PORT` environment variable, but your server did not accept TCP connections on that port within the startup timeout (28.730345336s).
+
+Note: your server did not listen on any TCP port before the startup timeout.
+
+Fix: make your server listen on the value of the `PORT` environment variable instead of a hardcoded port. For example, in Node.js: `server.listen(process.env.PORT)`.
 {
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",

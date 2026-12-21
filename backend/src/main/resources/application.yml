@@ -60,7 +60,8 @@ spring:
             scope: [openid, profile, email]
 
 server:
-  port: ${SERVER_PORT:8081}
+  port: ${PORT:${SERVER_PORT:8081}}
+  address: 0.0.0.0
 
 management:
   endpoints:
