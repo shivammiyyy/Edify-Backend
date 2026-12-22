@@ -115,33 +115,33 @@ See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full write-up.
 
 | Requirement | Needed for | Notes |
 |---|---|---|
-| 🐳 **Docker Desktop** (Compose v2) | Both options | Runs Kafka and the application; PostgreSQL, Redis, S3, Groq, and Gemini are external |
+| 🐳 **Docker Desktop** (Compose v2) | Docker option and local Kafka | PostgreSQL, Redis, S3, Groq, and Gemini are external |
 | ☕ **Java 17** + **Maven** | Option B | Native backend |
 | 🟢 **Node.js** + **npm** | Option B | Native frontend |
 | 🔑 **Google OAuth 2.0 Web client** | Both options | See [Google OAuth setup](#google-oauth-setup) |
 | 🔑 **Groq API key + Google AI Studio API key** | Both options | Groq handles chat; Gemini handles embeddings |
 
 > [!TIP]
-> Set Google OAuth based on your run mode:
-> - Option A (all Docker): redirect URI `http://localhost:8080/login/oauth2/code/google`, origin `http://localhost:8080`
-> - Option B (native dev split): redirect URI `http://localhost:8081/login/oauth2/code/google`, origin `http://localhost:8080`
+> Set Google OAuth redirect URIs for the backend address used by your run mode:
+> - Docker: `http://localhost:8080/login/oauth2/code/google`
+> - Native development: `http://localhost:8081/login/oauth2/code/google`
+> Add `http://localhost:8080` as the local JavaScript origin.
 
 ### Option A — Everything in Docker
 
 Runs the bundled UI/API and Kafka in Docker. PostgreSQL/pgvector, Redis, S3, and AI endpoints are external.
 
 ```powershell
-# 1. Create .env from the example and set credentials/endpoints for Neon,
-#    Redis, S3, Google OAuth, and your hosted chat + embedding models.
-#    Set GROQ_API_KEY and GEMINI_API_KEY. The Groq chat model has a 131,072-token
-#    context window; Gemini embeddings remain configured for 1024 dimensions.
+# 1. Copy the example and set credentials/endpoints for PostgreSQL, Redis, S3,
+#    Google OAuth, Groq chat, and Gemini embeddings.
 Copy-Item .env.example .env
 
-# 2. Build and start the app and local Kafka broker
+# 2. Build and start the bundled frontend/backend app and local Kafka broker
 docker compose -f docker-compose.prod.yml up --build --remove-orphans -d
 ```
 
-Open **http://localhost:8080** and sign in with Google. 🎉
+Open **http://localhost:8080** and sign in with Google. The compose stack includes
+Kafka; PostgreSQL/pgvector, Redis, AWS S3, and AI provider APIs are external.
 
 <details>
 <summary><b>Useful Compose commands</b></summary>
@@ -158,17 +158,16 @@ docker compose -f docker-compose.prod.yml down        # -v removes only local Ka
 
 ### Option B — Native hot-reload development
 
-Kafka runs in Docker; PostgreSQL, Redis, and S3 are external. The backend and frontend run natively for fast feedback. By default, chat uses Groq and embeddings use Gemini API Studio.
+Kafka runs in Docker; PostgreSQL/pgvector, Redis, and S3 are external. The backend and
+frontend run natively for fast feedback. Spring reads the root `.env` file when launched
+from the repository root.
 
 ```powershell
 # Infrastructure: Kafka only (DB, cache, and object storage are external)
 docker compose -f docker-compose.dev.yml up -d
 
-# Terminal 1 — backend on :8081 (Spring loads the root .env file)
-$env:GOOGLE_CLIENT_ID     = "your-google-client-id"
-$env:GOOGLE_CLIENT_SECRET = "your-google-client-secret"
-$env:APP_ADMIN_EMAIL      = "you@example.com"
-$env:OAUTH_SUCCESS_URL    = "http://localhost:5173/"
+# Configure .env first (see .env.example).
+# Terminal 1 — backend on :8081
 mvn -f backend/pom.xml spring-boot:run
 
 # Terminal 2 — frontend on :8080 with hot reload
@@ -183,6 +182,9 @@ npm run dev
 | Backend API | http://localhost:8081 |
 | Swagger UI | http://localhost:8081/swagger-ui/index.html |
 | Kafka (host) | `localhost:29092` |
+
+Vite proxies `/api`, `/oauth2`, `/login`, and `/logout` to `http://localhost:8081`.
+Set `VITE_BACKEND_URL` if the native backend uses a different address.
 
 Stop Kafka with `docker compose -f docker-compose.dev.yml down` (add `-v` to delete its local data).
 
@@ -345,48 +347,54 @@ backend/src/main/java/com/example/ragingestor/
   rag/          Retrieval, reranking, provider abstractions, conversations, SSE
   security/     OAuth2/OIDC principals, authorization, roles, API error handling
 
-Frontend/       React + TypeScript + Vite workspace
-backend/        Spring Boot + Vert.x Maven project, resources, migrations, tests,
-                and backend-only Dockerfiles
-docker-compose.yml        Separate UI/API containers with Kafka;
-                          PostgreSQL, Redis, and S3 are external
-docker-compose.dev.yml    Native hot-reload with a local Kafka broker
-docker-compose.prod.yml   Bundled UI/API and Kafka; external stores and AI endpoints
-Dockerfile                Bundled frontend/backend image
-backend/Dockerfile.backend Backend-only image
-Frontend/Dockerfile       Nginx-served SPA image
-.github/workflows/        CI, dependency scan, and GHCR publishing
+Frontend/                    React + TypeScript + Vite workspace
+backend/                     Spring Boot + Vert.x Maven project, resources,
+                             migrations, tests, and backend Dockerfile
+docker-compose.yml           Separate UI/API containers and Kafka
+docker-compose.dev.yml       Native hot-reload with local Kafka
+docker-compose.prod.yml      Bundled UI/API and Kafka
+Dockerfile                   Bundled frontend/backend image
+backend/Dockerfile           Backend-only image (Render)
+Frontend/Dockerfile          Nginx-served SPA image
+netlify.toml                 Netlify frontend build and SPA fallback
+render.yaml                  Render backend service definition
+vercel.json                  Optional Vercel multi-service configuration
+.github/workflows/           CI, manual production deploy, and GHCR publishing
 ```
 
 ## Google OAuth setup
 
 1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create
    an OAuth 2.0 Client ID of type **Web application**.
-2. Authorized JavaScript origins: `http://localhost:8080` (and `http://localhost:5173`
-   if you also develop against Vite directly). Add the deployed Vercel origin for the
-   public frontend.
-3. Authorized redirect URI: `http://localhost:8080/login/oauth2/code/google` — this must
-   match **exactly**; Spring Security always redirects back to the backend regardless of
-   which frontend origin you're using.
+2. Authorized JavaScript origins: `http://localhost:8080` for local development and
+   `https://edifyenterprise.netlify.app` for the deployed frontend. Origins contain no
+   path or trailing slash.
+3. Authorized redirect URIs point to the **backend**, not the frontend:
+   - Docker: `http://localhost:8080/login/oauth2/code/google`
+   - Native development: `http://localhost:8081/login/oauth2/code/google`
+   - Production: `https://edify-backend-rwhs.onrender.com/login/oauth2/code/google`
+   Each URI must match the backend hostname and path exactly.
 4. If your OAuth consent screen is in "Testing" mode, add your Google account as a test
    user or it will be rejected at the consent screen.
 5. Put the generated Client ID/Secret into `.env` as `GOOGLE_CLIENT_ID` /
    `GOOGLE_CLIENT_SECRET`. Never commit them — if a secret was ever pasted into a
    tracked file or shared in chat, rotate it in Cloud Console immediately.
-6. For production, also authorize
-   `https://<render-service>.onrender.com/login/oauth2/code/google` as a redirect URI.
+6. Confirm `GOOGLE_CLIENT_ID` in the Render service is the same OAuth web client where
+   the production redirect URI was registered.
 
 ## Configuration reference
 
-All of these have `localhost`-friendly defaults in `application.yml`; override via `.env`
-/ compose environment for anything container-specific.
+Local development settings and defaults are in `backend/src/main/resources/application.yml`.
+Production runs with `SPRING_PROFILES_ACTIVE=prod`, whose required values must be set in
+the hosting provider's environment settings. Never commit `.env` or paste secret values
+into documentation.
 
 | Variable | Purpose | Default |
 |---|---|---|
 | `POSTGRES_URL` / `POSTGRES_USERNAME` / `POSTGRES_PASSWORD` | External PostgreSQL connection; Flyway applies schema migrations at startup. PostgreSQL must support pgvector. | Required |
 | `GOOGLE_CLIENT_ID` / `_SECRET` | OAuth2 client | — |
 | `APP_ADMIN_EMAIL` | The one hardcoded admin | `admin@example.com` |
-| `FRONTEND_ORIGIN` | CORS-allowed SPA origin | `http://localhost:5173` |
+| `FRONTEND_ORIGIN` | Exact CORS-allowed SPA origin (CORS applies to `/api/**`) | `http://localhost:8080` |
 | `OAUTH_SUCCESS_URL` | Redirect target after login | `/` |
 | `LLM_PROVIDER` / `EMBEDDINGS_PROVIDER` | Select providers independently: `groq`, `gemini`, `ollama`, or OpenAI-compatible `cloud` | `groq` / `gemini` |
 | `GROQ_API_KEY` | Groq API key for chat (`API_KEY` is accepted as a legacy Groq-key fallback) | Required |
@@ -514,81 +522,81 @@ npm run build
 
 ## CI/CD
 
-- **`.github/workflows/ci.yml`** runs on every push/PR to `main`: `mvn -f backend/pom.xml verify` for the
-  backend (including Testcontainers), `npm run lint && npm run build` for the frontend,
-  Trivy high/critical dependency scanning, and Docker builds for bundled, backend-only,
-  and frontend images.
-- **`.github/workflows/deploy-production.yml`** is a manual-only production deploy.
-  Run it from the Actions tab on `main`; it verifies both apps before triggering
-  Netlify and Render deploy hooks. Configure `NETLIFY_DEPLOY_HOOK_URL` and
-  `RENDER_DEPLOY_HOOK_URL` as GitHub Actions secrets.
-- **`.github/workflows/docker-publish.yml`** publishes `ghcr.io/<owner>/edify-backend`
-  and `ghcr.io/<owner>/edify-frontend` on pushes to `main`, version tags, and manual
-  dispatch. The workflow uses the built-in `GITHUB_TOKEN`; no registry secret is needed.
+- **CI** (`.github/workflows/ci.yml`) runs on every push and on pull requests targeting
+  `main`. It verifies the Maven backend, lints/builds the frontend, runs a non-blocking
+  Trivy filesystem scan, and builds three Docker images without publishing them.
+- **Production CD** (`.github/workflows/deploy-production.yml`) is manual-only. Run
+  **Actions → Deploy production → Run workflow** on `main` when ready to release. After
+  re-running backend tests and frontend lint/build, it triggers Netlify and Render deploy
+  hooks. Configure GitHub Actions secrets `NETLIFY_DEPLOY_HOOK_URL` and
+  `RENDER_DEPLOY_HOOK_URL`. Disable each provider's automatic production deployment from
+  Git if GitHub Actions should be the only production deploy trigger.
+- **GHCR publishing** (`.github/workflows/docker-publish.yml`) publishes backend and
+  frontend container images on pushes to `main`, version tags, and manual dispatch.
+  This publishes images only; it does not deploy the Netlify frontend or Render backend.
 
 ## Cloud deployment
 
-The root `vercel.json` defines one Vercel Services project:
+### Current deployment: Netlify frontend + Render backend
 
-- `edify-backend` builds the Spring application from `backend/` using
-  `backend/Dockerfile.vercel`.
-- `frontend` builds the Vite SPA from `Frontend/`.
-- The backend receives `/api/**`, `/oauth2/**`, `/login/**`, `/error*`, `/actuator*`,
-  `/swagger-ui/**`, and `/v3/api-docs*`; the frontend receives all other paths.
+The current frontend is served from
+[`https://edifyenterprise.netlify.app`](https://edifyenterprise.netlify.app), and the
+backend is hosted at
+[`https://edify-backend-rwhs.onrender.com`](https://edify-backend-rwhs.onrender.com).
+Netlify builds the Vite app from `Frontend/` using `netlify.toml`; Render builds the
+Spring application from `backend/` using `render.yaml` and `backend/Dockerfile`.
 
-The browser calls the backend over the same public origin. There are no server-side calls
-between the services, so no Vercel service binding is configured. Leave
-`VITE_API_BASE_URL` unset. Create one Vercel project connected to this repository with
-the repository root selected; configure the environment below for Production and set
-`PORT=8080`. Vercel Services and the Container runtime are Beta.
+Configure these values in the providers:
 
-CI runs on every push. For controlled production releases, disable automatic production
-deploys from Git on both Netlify and Render, create a production deploy hook for each,
-and add them as the GitHub Actions secrets `NETLIFY_DEPLOY_HOOK_URL` and
-`RENDER_DEPLOY_HOOK_URL`. Run **Actions → Deploy production → Run workflow** on `main`
-when you are ready to release. The workflow re-runs backend tests and frontend lint/build
-before triggering either deployment.
+| Provider | Variable | Value |
+|---|---|---|
+| Netlify | `VITE_API_BASE_URL` | `https://edify-backend-rwhs.onrender.com` |
+| Render | `SPRING_PROFILES_ACTIVE` | `prod` |
+| Render | `FRONTEND_ORIGIN` | `https://edifyenterprise.netlify.app` |
+| Render | `OAUTH_SUCCESS_URL` | `https://edifyenterprise.netlify.app/` |
+| Render | `POSTGRES_URL`, `POSTGRES_USERNAME`, `POSTGRES_PASSWORD` | PostgreSQL/pgvector connection values |
+| Render | `UPSTASH_REDIS_URI` | Redis TLS URL (`rediss://...`) |
+| Render | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth web client credentials |
+| Render | `APP_ADMIN_EMAIL` | Email address of the bootstrap administrator |
+| Render | `EDIFY_S3_ACCESS_KEY_ID`, `EDIFY_S3_SECRET_ACCESS_KEY` | IAM credentials restricted to the document bucket |
+| Render | `EDIFY_S3_BUCKET`, `EDIFY_S3_REGION` | Existing S3 bucket and region |
+| Render | `GROQ_API_KEY` | Groq chat key |
+| Render | `GEMINI_API_KEY` | Google AI Studio embedding key |
 
-Set Google OAuth's authorized JavaScript origin to `https://<app-domain>` and redirect
-URI to `https://<app-domain>/login/oauth2/code/google`. Set `FRONTEND_ORIGIN` to
-`https://<app-domain>` and `OAUTH_SUCCESS_URL` to `https://<app-domain>/`.
+The remaining production AI provider/model defaults are declared in `render.yaml`.
+`PORT` is supplied by Render; Spring binds to `0.0.0.0`. Render's health check uses
+`/actuator/health`. Add the frontend origin and backend callback URI to the Google OAuth
+client's authorized origins/redirect URIs as listed in [Google OAuth setup](#google-oauth-setup).
 
-Configure these production variables in Vercel:
+For GitHub Actions-controlled releases, create deploy hooks in Netlify and Render and
+save them as GitHub repository secrets. Run the manual production workflow only when
+you intend to deploy. `VITE_API_BASE_URL` is a frontend build-time setting, so redeploy
+the frontend after changing it.
 
-| Variable | Value |
-|---|---|
-| `SPRING_PROFILES_ACTIVE` | `prod` |
-| `PORT` | `8080` for the backend container |
-| `POSTGRES_URL` | Neon JDBC URL beginning `jdbc:postgresql://` |
-| `POSTGRES_USERNAME`, `POSTGRES_PASSWORD` | Neon credentials |
-| `UPSTASH_REDIS_URI` | Upstash TLS URI beginning `rediss://` |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth web client credentials |
-| `APP_ADMIN_EMAIL` | Verified Google account email for the system administrator |
-| `FRONTEND_ORIGIN`, `OAUTH_SUCCESS_URL` | Exact app origin, e.g. `https://edify.vercel.app` and `https://edify.vercel.app/` |
-| `EDIFY_S3_ACCESS_KEY_ID`, `EDIFY_S3_SECRET_ACCESS_KEY` | AWS IAM credentials restricted to the configured document bucket |
-| `EDIFY_S3_BUCKET`, `EDIFY_S3_REGION` | Existing S3 bucket name and its AWS region |
-| `GROQ_API_KEY`, `GROQ_LLM_MODEL` | Groq chat credentials and model |
-| `LLM_CONTEXT_WINDOW_TOKENS`, `LLM_MAX_OUTPUT_TOKENS` | Groq context window (`131072`) and output cap (`4096`) |
-| `GEMINI_API_KEY`, `GEMINI_EMBEDDINGS_MODEL` | Google AI Studio embedding credentials and model; embeddings configured for 1024 dimensions |
+### Optional Vercel multi-service configuration
 
-Production sessions use secure, HTTP-only cookies; CORS is restricted to the app origin.
-`KAFKA_ENABLED=false` (the default in `prod`) avoids requiring a hosted Kafka service:
-uploads are handed directly to the in-process Vert.x worker. Local Compose continues to
-use Kafka. This hosted fallback is asynchronous but does not provide Kafka durability or
-automatic replay after a backend restart; use a durable queue for workloads requiring it.
+`vercel.json` remains in the repository as an alternative multi-service configuration.
+It routes selected backend paths to Spring and the remaining paths to Vite. It is not the
+current live deployment path. If switching to Vercel, configure Vercel service environment
+variables, verify Container runtime availability and routing, and update Google OAuth
+origins/redirect URIs, CORS, and the frontend API base URL to match the new public domains.
 
-Vercel containers scale down when idle, while the app currently keeps HTTP sessions in
-memory; use shared session storage before relying on sessions across instances. Vercel's
-documented 4.5 MB request-body limit is also below the app's 10 MB upload limit, so use
-direct-to-S3 uploads or reduce the limit before production. Provision Neon, Upstash,
-object storage, Groq and Gemini API access, and OAuth secrets separately; no cloud
-resources or credentials are created by this repository. `render.yaml` remains available
-as an alternative backend deployment.
-The app does not yet implement tenant isolation.
+Production sessions use secure, HTTP-only cookies; CORS is restricted to the configured
+frontend origin. `KAFKA_ENABLED=false` in `prod` avoids requiring hosted Kafka: uploads
+are handed asynchronously to the in-process Vert.x worker, but do not have durable replay
+after a backend restart. Local Compose continues to use Kafka. Sessions are held in memory;
+shared session storage is needed for reliable continuity across multiple backend instances
+or restarts. The app does not yet implement tenant isolation.
 
 ## Health and metrics
 
-`GET /actuator/health` and Spring's liveness/readiness health probes return status only.
+`GET /` and `GET /health` return the service identity:
+
+```json
+{"service":"Edify Backend","status":"UP","version":"0.1.0"}
+```
+
+`GET /actuator/health` and Spring's liveness/readiness probes report application health.
 The `info` and `metrics` endpoints require an authenticated `ADMIN` session; no metric
 endpoint exposes prompt text, document contents, user IDs, or other request-level labels.
 Run `mvn -f backend/pom.xml verify` to execute unit tests and the Testcontainers integration test for
